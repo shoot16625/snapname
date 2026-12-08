@@ -2,8 +2,13 @@ import SwiftUI
 
 @main
 struct SnapnameApp: App {
+    @State private var model: AppModel
+
     init() {
         Warmup.run()
+        let model = AppModel()
+        model.start()
+        _model = State(initialValue: model)
     }
 
     var body: some Scene {
