@@ -1,0 +1,32 @@
+import Foundation
+
+public enum SkipReason: String, Sendable {
+    case missing, hidden, notScreenCapture, recordingDisabled, alreadyProcessed, directory
+}
+
+public enum CaptureDecision: Equatable, Sendable {
+    case process
+    case skip(SkipReason)
+}
+
+/// 見つけたファイルを処理するかどうかを決める。
+public struct CaptureFilter: Sendable {
+    public var includeScreenRecordings: Bool
+
+    public init(includeScreenRecordings: Bool) {
+        self.includeScreenRecordings = includeScreenRecordings
+    }
+
+    public func decision(for url: URL) -> CaptureDecision {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
+            return .skip(.missing)
+        }
+        if url.lastPathComponent.hasPrefix(".") { return .skip(.hidden) }
+        if isDirectory.boolValue { return .skip(.directory) }
+        if !ScreenCaptureDetector.isScreenCapture(url) { return .skip(.notScreenCapture) }
+        if !includeScreenRecordings, url.pathExtension.lowercased() == "mov" { return .skip(.recordingDisabled) }
+        if FileTagger.isProcessed(url) { return .skip(.alreadyProcessed) }
+        return .process
+    }
+}
