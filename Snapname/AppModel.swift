@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import os
 import SnapnameCore
 
 @MainActor
@@ -16,14 +17,16 @@ final class AppModel {
     private struct Watch {
         let pipeline: WatchPipeline
         let consumer: Task<Void, Never>
+        let accessGranted: Bool
     }
 
     @ObservationIgnored private let access = FolderAccess()
     @ObservationIgnored private let store: SettingsStore
     @ObservationIgnored private let history: HistoryStore
     @ObservationIgnored private let frontmost = FrontmostAppObserver()
-    @ObservationIgnored private var watches: [URL: Watch] = [:]
+    @ObservationIgnored private var watches: [String: Watch] = [:]
     @ObservationIgnored private var running = false
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "snapname", category: "AppModel")
 
     init() {
         let fm = FileManager.default
@@ -46,12 +49,12 @@ final class AppModel {
     /// (onboarding adds the first one through `addFolder()`) or when the other edition is running.
     func start() {
         guard !running else { return }
+        folders = access.resolve()
         if EditionCheck.otherEditionIsRunning() {
             blockedByOtherEdition = true
             return
         }
         blockedByOtherEdition = false
-        folders = access.resolve()
         guard !folders.isEmpty else { return }
         running = true
         for folder in folders { watch(folder) }
@@ -68,37 +71,39 @@ final class AppModel {
 
     func updateSettings(_ new: SnapnameSettings) {
         settings = new
-        try? store.save(new)
+        do { try store.save(new) } catch {
+            Self.log.error("could not save settings: \(error.localizedDescription, privacy: .public)")
+        }
         guard running else { return }
-        for folder in Array(watches.keys) { unwatch(folder) }
+        for folder in folders { unwatch(folder) }
         for folder in folders { watch(folder) }
     }
 
     func addFolder() async {
         guard let url = await access.chooseFolder() else { return }
-        let key = url.standardizedFileURL
-        guard !folders.contains(where: { $0.standardizedFileURL == key }) else { return }
+        guard access.add(url) else { return }
         if running {
             folders.append(url)
-            access.save(folders)
             watch(url)
         } else {
-            // Not running yet (first folder, or blocked): save it, then try to start.
-            access.save(access.resolve() + [url])
             start()
+            // Blocked by the other edition: still show the folder.
+            folders = access.resolve()
         }
     }
 
     func removeFolder(_ url: URL) {
         unwatch(url)
-        folders.removeAll { $0 == url }
-        access.save(folders)
+        folders.removeAll { FolderAccess.key($0) == FolderAccess.key(url) }
+        access.remove(url)
     }
 
     // MARK: - Watching
 
     private func watch(_ folder: URL) {
-        access.beginAccess(folder)
+        let key = FolderAccess.key(folder)
+        guard watches[key] == nil else { return }
+        let granted = access.beginAccess(folder)
         let pipeline = WatchPipeline(
             folder: folder,
             source: FolderWatcher(folder: folder),
@@ -115,12 +120,17 @@ final class AppModel {
                 await self.handle(event)
             }
         }
-        watches[folder] = Watch(pipeline: pipeline, consumer: consumer)
+        watches[key] = Watch(pipeline: pipeline, consumer: consumer, accessGranted: granted)
     }
 
     private func unwatch(_ folder: URL) {
-        watches.removeValue(forKey: folder)?.consumer.cancel()
-        access.endAccess(folder)
+        guard let watch = watches.removeValue(forKey: FolderAccess.key(folder)) else { return }
+        watch.consumer.cancel()
+        // Close the scope only after the consumer is done, so an in-flight event is not cut off.
+        Task {
+            await watch.consumer.value
+            if watch.accessGranted { access.endAccess(folder) }
+        }
     }
 
     private func handle(_ event: PipelineEvent) async {

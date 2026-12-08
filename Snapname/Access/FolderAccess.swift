@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// Folder choice and security-scoped bookmarks for the sandboxed app.
 @MainActor
@@ -20,27 +21,64 @@ struct FolderAccess {
         }
     }
 
-    func save(_ urls: [URL]) {
-        let bookmarks = urls.compactMap { try? $0.bookmarkData(options: .withSecurityScope) }
-        UserDefaults.standard.set(bookmarks, forKey: Self.defaultsKey)
-    }
-
-    /// Stale bookmarks are recreated; ones that cannot be resolved are dropped.
+    /// Resolves the stored bookmarks. Entries that resolve and are fresh keep their stored data untouched.
+    /// Stale ones are recreated (inside a security scope). Ones that fail to resolve this launch
+    /// (an unmounted drive, say) stay stored. Duplicates are dropped.
     func resolve() -> [URL] {
-        let stored = UserDefaults.standard.array(forKey: Self.defaultsKey) as? [Data] ?? []
         var urls: [URL] = []
-        var changed = false
-        for data in stored {
+        var kept: [Data] = []
+        var seen: Set<String> = []
+        for data in storedBookmarks() {
             var stale = false
             guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale) else {
-                changed = true
+                Self.log.error("could not resolve a saved folder bookmark; keeping it")
+                kept.append(data)
                 continue
             }
-            if stale { changed = true }
+            guard seen.insert(Self.key(url)).inserted else { continue }
+            var entry = data
+            if stale {
+                let opened = url.startAccessingSecurityScopedResource()
+                defer { if opened { url.stopAccessingSecurityScopedResource() } }
+                if let fresh = bookmark(for: url) { entry = fresh }
+            }
+            kept.append(entry)
             urls.append(url)
         }
-        if changed { save(urls) }
+        if kept != storedBookmarks() { UserDefaults.standard.set(kept, forKey: Self.defaultsKey) }
         return urls
+    }
+
+    /// Stores a bookmark for a folder just chosen in the panel. False when it is already stored or cannot be bookmarked.
+    @discardableResult
+    func add(_ url: URL) -> Bool {
+        guard !resolve().contains(where: { Self.key($0) == Self.key(url) }), let data = bookmark(for: url) else { return false }
+        UserDefaults.standard.set(storedBookmarks() + [data], forKey: Self.defaultsKey)
+        return true
+    }
+
+    func remove(_ url: URL) {
+        let remaining = storedBookmarks().filter { data in
+            var stale = false
+            guard let other = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale) else { return true }
+            return Self.key(other) != Self.key(url)
+        }
+        UserDefaults.standard.set(remaining, forKey: Self.defaultsKey)
+    }
+
+    static func key(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "snapname", category: "FolderAccess")
+
+    private func storedBookmarks() -> [Data] {
+        UserDefaults.standard.array(forKey: Self.defaultsKey) as? [Data] ?? []
+    }
+
+    private func bookmark(for url: URL) -> Data? {
+        do { return try url.bookmarkData(options: .withSecurityScope) } catch {
+            Self.log.error("could not create a folder bookmark: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     /// Keep this open for as long as the folder is watched.
