@@ -33,19 +33,26 @@ final class AppModel {
     @ObservationIgnored private let frontmost = FrontmostAppObserver()
     @ObservationIgnored private var watches: [String: Watch] = [:]
     @ObservationIgnored private var running = false
+    /// When a live-rename failure was last shown, so a burst of failures shows one message.
+    @ObservationIgnored private var lastFailureMessage: Date?
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "snapname", category: "AppModel")
+    private static let pipelineLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "snapname", category: "pipeline")
 
     init() {
         let fm = FileManager.default
         let support = (fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support"))
             .appendingPathComponent("snapname")
-        let settingsURL: URL
-        if let groupID = SettingsLocation.appGroupID(infoDictionary: Bundle.main.infoDictionary),
-           let container = fm.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-            settingsURL = container.appendingPathComponent("settings.json")
-        } else {
-            settingsURL = support.appendingPathComponent("settings.json")
+        var settingsURL = support.appendingPathComponent("settings.json")
+        if let groupID = SettingsLocation.appGroupID(infoDictionary: Bundle.main.infoDictionary) {
+            // Without the application-groups entitlement (added in Plan 3) the sandbox cannot write the
+            // group container; settings would silently reset, so use Application Support instead.
+            if let container = fm.containerURL(forSecurityApplicationGroupIdentifier: groupID),
+               Self.isWritableDirectory(container) {
+                settingsURL = container.appendingPathComponent("settings.json")
+            } else {
+                Self.log.error("app group container is not writable; using Application Support for settings")
+            }
         }
         store = SettingsStore(fileURL: settingsURL)
         history = HistoryStore(fileURL: support.appendingPathComponent("history.json"))
@@ -82,8 +89,19 @@ final class AppModel {
             Self.log.error("could not save settings: \(error.localizedDescription, privacy: .public)")
         }
         guard running else { return }
-        for folder in folders { unwatch(folder) }
-        for folder in folders { watch(folder) }
+        // Update in place: rebuilding would drop queued files and hide them in a new snapshot.
+        for watch in watches.values {
+            let pipeline = watch.pipeline
+            let snapnamer = Self.snapnamer(for: new)
+            let filter = CaptureFilter(includeScreenRecordings: new.includeScreenRecordings)
+            Task { await pipeline.update(snapnamer: snapnamer, filter: filter) }
+        }
+    }
+
+    /// True when `url` is directly in a folder that is being watched (undo and edit work only there).
+    func isInWatchedFolder(_ url: URL) -> Bool {
+        let parent = FolderAccess.key(url.deletingLastPathComponent())
+        return folders.contains { FolderAccess.key($0) == parent }
     }
 
     func addFolder() async {
@@ -125,6 +143,7 @@ final class AppModel {
             onMessage?(Self.message(for: UndoError.renamedFileMissing))
             return
         }
+        guard isInWatchedFolder(record.renamedURL) else { onMessage?(Self.notWatchedMessage); return }
         do {
             _ = try await history.undo(id: id)
             recent = await history.records()
@@ -143,6 +162,7 @@ final class AppModel {
             onMessage?(Self.message(for: UndoError.renamedFileMissing))
             return
         }
+        guard isInWatchedFolder(record.renamedURL) else { onMessage?(Self.notWatchedMessage); return }
         do {
             let url = try await history.rename(id: id, toBaseName: baseName)
             recent = await history.records()
@@ -181,12 +201,27 @@ final class AppModel {
         for await event in await watch.pipeline.processExisting(urls) {
             switch event {
             case .renamed: renamed += 1
-            case .failed: failed += 1
-            case .skipped: break
+            case .failed(let url, let reason):
+                failed += 1
+                Self.pipelineLog.error("could not rename \(url.lastPathComponent, privacy: .private): \(reason, privacy: .public)")
+            case .skipped(let url, let reason):
+                Self.pipelineLog.debug("skipped \(url.lastPathComponent, privacy: .private): \(reason.rawValue, privacy: .public)")
             }
         }
         recent = await history.records()
         onMessage?(failed > 0 ? "\(renamed) 件に名前を付けました（\(failed) 件は失敗）" : "\(renamed) 件に名前を付けました")
+    }
+
+    private static let notWatchedMessage = "このフォルダはもう見張っていないため戻せません"
+
+    private static func isWritableDirectory(_ url: URL) -> Bool {
+        let fm = FileManager.default
+        do { try fm.createDirectory(at: url, withIntermediateDirectories: true) } catch { return false }
+        return fm.isWritableFile(atPath: url.path)
+    }
+
+    private static func snapnamer(for settings: SnapnameSettings) -> Snapnamer {
+        Snapnamer(chain: .make(settings.provider), options: settings.naming)
     }
 
     private static func exists(_ url: URL) -> Bool {
@@ -211,7 +246,7 @@ final class AppModel {
         let pipeline = WatchPipeline(
             folder: folder,
             source: FolderWatcher(folder: folder),
-            snapnamer: Snapnamer(chain: .make(settings.provider), options: settings.naming),
+            snapnamer: Self.snapnamer(for: settings),
             filter: CaptureFilter(includeScreenRecordings: settings.includeScreenRecordings),
             history: history,
             appName: { [frontmost] date in frontmost.name(at: date) }
@@ -238,8 +273,19 @@ final class AppModel {
     }
 
     private func handle(_ event: PipelineEvent) async {
-        guard case .renamed(let record) = event else { return }
-        recent = await history.records()
-        onRenamed?(record)
+        switch event {
+        case .renamed(let record):
+            recent = await history.records()
+            onRenamed?(record)
+        case .skipped(let url, let reason):
+            Self.pipelineLog.debug("skipped \(url.lastPathComponent, privacy: .private): \(reason.rawValue, privacy: .public)")
+        case .failed(let url, let reason):
+            Self.pipelineLog.error("could not rename \(url.lastPathComponent, privacy: .private): \(reason, privacy: .public)")
+            // At most one message per 10 seconds; the rest are only logged.
+            let now = Date()
+            if let last = lastFailureMessage, now.timeIntervalSince(last) < 10 { return }
+            lastFailureMessage = now
+            onMessage?("\(url.lastPathComponent) の名前を変えられませんでした")
+        }
     }
 }

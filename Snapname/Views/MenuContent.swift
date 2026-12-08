@@ -17,6 +17,8 @@ struct MenuContent: View {
             ForEach(model.recent) { record in
                 Menu("\(record.originalURL.lastPathComponent) → \(record.renamedURL.lastPathComponent)") {
                     Button("元に戻す") { Task { await model.undo(record.id) } }
+                        // Undo works only in a folder that is still watched.
+                        .disabled(!model.isInWatchedFolder(record.renamedURL))
                     Button("Finder で表示") {
                         NSWorkspace.shared.activateFileViewerSelecting([record.renamedURL])
                     }
