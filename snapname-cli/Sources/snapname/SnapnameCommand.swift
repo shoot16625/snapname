@@ -59,6 +59,19 @@ struct CommonOptions: ParsableArguments {
         NameOptions(language: lang, includeTimestamp: !noTimestamp, maxLength: maxLength)
     }
 
+    /// Spec §5: tell the user when text (and optionally the image) leaves this Mac.
+    func remoteWarning() -> String? {
+        let settings = providerSettings()
+        guard settings.provider == .ollama,
+              OllamaGenerator(baseURL: settings.ollamaURL, model: settings.ollamaModel).isRemote,
+              let host = settings.ollamaURL.host else { return nil }
+        return "warning: screen text (and the image, if --send-image) will be sent to \(host)"
+    }
+
+    func warnIfRemote() {
+        if let warning = remoteWarning() { printError(warning) }
+    }
+
     func makeSnapnamer() -> Snapnamer {
         Snapnamer(chain: .make(providerSettings()), options: nameOptions())
     }
@@ -103,6 +116,7 @@ extension SnapnameCommand {
         var files: [String]
 
         func run() async throws {
+            options.warnIfRemote()
             let snapnamer = options.makeSnapnamer()
             var failed = false
             for path in files {
@@ -136,6 +150,7 @@ extension SnapnameCommand {
         var file: String
 
         func run() async throws {
+            options.warnIfRemote()
             let url = URL(fileURLWithPath: file)
             let plan: NamePlan
             do {

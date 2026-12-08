@@ -12,4 +12,8 @@ final class SlugTests: XCTestCase {
     func testAsciiEmptyForEmojiOnly() { XCTAssertEqual(Slug.ascii("🎉🎉"), "") }
     func testLocalizedKeepsJapaneseAndCollapsesSpaces() { XCTAssertEqual(Slug.localized("  デプロイ   エラー 🎉 "), "デプロイ-エラー") }
     func testLocalizedTrimsLeadingDot() { XCTAssertEqual(Slug.localized(".隠し"), "隠し") }
+    func testLocalizedStripsFormatCharacters() {
+        XCTAssertEqual(Slug.localized("abc\u{202E}gnp.exe"), "abcgnp.exe")
+        XCTAssertEqual(Slug.localized("a\u{200B}b"), "ab")
+    }
 }

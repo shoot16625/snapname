@@ -23,7 +23,8 @@ public enum Slug {
         var kept = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
             if scalar == "/" || scalar == ":" || scalar == "\0" { continue }
-            if scalar.properties.generalCategory == .control { continue }
+            let category = scalar.properties.generalCategory
+            if category == .control || category == .format { continue }
             if isEmoji(scalar) { continue }
             kept.append(scalar)
         }

@@ -44,6 +44,7 @@ public struct OllamaGenerator: NameGenerator {
             "system": Prompt.instructions,
             "prompt": Prompt.input(for: analysis),
             "stream": false,
+            "think": false,
             "format": Self.format,
         ]
         if sendImage, Self.isImage(imageURL), let data = try? Data(contentsOf: imageURL) {

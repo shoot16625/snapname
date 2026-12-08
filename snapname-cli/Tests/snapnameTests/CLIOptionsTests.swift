@@ -43,3 +43,22 @@ final class CLIOptionsTests: XCTestCase {
         XCTAssertEqual(try CommonOptions.parse(["--lang", "localized"]).nameOptions().language, .localized)
     }
 }
+
+final class RemoteWarningTests: XCTestCase {
+    func testNoWarningForLocalOllama() throws {
+        for url in ["http://localhost:11434", "http://127.0.0.1:11434"] {
+            let o = try CommonOptions.parse(["--provider", "ollama", "--ollama-url", url])
+            XCTAssertNil(o.remoteWarning(), url)
+        }
+    }
+
+    func testWarningForRemoteOllama() throws {
+        let o = try CommonOptions.parse(["--provider", "ollama", "--ollama-url", "http://192.168.0.5:11434"])
+        XCTAssertEqual(o.remoteWarning(), "warning: screen text (and the image, if --send-image) will be sent to 192.168.0.5")
+    }
+
+    func testNoWarningForOtherProviders() throws {
+        let o = try CommonOptions.parse(["--provider", "keywords", "--ollama-url", "http://192.168.0.5:11434"])
+        XCTAssertNil(o.remoteWarning())
+    }
+}

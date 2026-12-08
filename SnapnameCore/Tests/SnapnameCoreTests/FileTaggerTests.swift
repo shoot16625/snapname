@@ -34,4 +34,13 @@ final class FileTaggerTests: XCTestCase {
         let data = try XCTUnwrap(ExtendedAttributes.get("com.apple.metadata:kMDItemKeywords", at: url))
         XCTAssertEqual(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String], ["slack", "エラー"])
     }
+
+    func testSpotlightKeywordsMergeWithExistingCaseInsensitively() throws {
+        let d = TempDirectory(); let url = d.touch("a.png")
+        let existing = try PropertyListSerialization.data(fromPropertyList: ["Invoice"], format: .binary, options: 0)
+        try ExtendedAttributes.set("com.apple.metadata:kMDItemKeywords", existing, at: url)
+        try FileTagger.writeSpotlightKeywords(["slack", "invoice"], to: url)
+        let data = try XCTUnwrap(ExtendedAttributes.get("com.apple.metadata:kMDItemKeywords", at: url))
+        XCTAssertEqual(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String], ["Invoice", "slack"])
+    }
 }

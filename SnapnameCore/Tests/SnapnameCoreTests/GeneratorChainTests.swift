@@ -44,6 +44,14 @@ final class GeneratorChainTests: XCTestCase {
         XCTAssertEqual(used, "keywords")
     }
 
+    func testMakeSurvivesNonPositiveOrNonFiniteTimeout() async {
+        for bad in [Double.nan, -1, 0, .infinity] {
+            let chain = GeneratorChain.make(.init(provider: .keywords, timeoutSeconds: bad))
+            let (s, used) = await chain.suggest(for: a, imageURL: img)
+            XCTAssertFalse(s.slug.isEmpty, "\(bad)"); XCTAssertEqual(used, "keywords")
+        }
+    }
+
     func testMakeKeywordsProviderHasNoGenerators() { XCTAssertTrue(GeneratorChain.make(.init(provider: .keywords)).generators.isEmpty) }
 
     func testMakeOllamaProvider() {

@@ -21,6 +21,7 @@ final class OllamaGeneratorTests: XCTestCase {
         let body = try XCTUnwrap(StubURLProtocol.lastJSONBody)
         XCTAssertNil(body["images"]); XCTAssertEqual(body["stream"] as? Bool, false); XCTAssertNotNil(body["format"])
         XCTAssertEqual(body["model"] as? String, "m")
+        XCTAssertEqual(body["think"] as? Bool, false)
         XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/api/generate")
         XCTAssertEqual(StubURLProtocol.lastRequest?.httpMethod, "POST")
         let format = try XCTUnwrap(body["format"] as? [String: Any])

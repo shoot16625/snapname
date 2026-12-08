@@ -50,7 +50,8 @@ public struct NameFormatter: Sendable {
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.timeZone = timeZone
             formatter.dateFormat = options.timestampFormat
-            prefix = formatter.string(from: capturedAt) + "_"
+            let stamp = formatter.string(from: capturedAt).filter { $0 != "/" && $0 != ":" && $0 != "\0" }
+            prefix = stamp + "_"
         }
 
         let budget = options.maxLength - prefix.count - reserved

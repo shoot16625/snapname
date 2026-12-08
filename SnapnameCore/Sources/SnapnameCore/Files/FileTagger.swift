@@ -29,7 +29,14 @@ public enum FileTagger {
     }
 
     public static func writeSpotlightKeywords(_ keywords: [String], to url: URL) throws {
-        let data = try PropertyListSerialization.data(fromPropertyList: keywords, format: .binary, options: 0)
+        var merged: [String] = []
+        if let old = ExtendedAttributes.get(keywordsAttribute, at: url),
+           let list = try? PropertyListSerialization.propertyList(from: old, format: nil) as? [String] {
+            merged = list
+        }
+        var seen = Set(merged.map { $0.lowercased() })
+        for keyword in keywords where seen.insert(keyword.lowercased()).inserted { merged.append(keyword) }
+        let data = try PropertyListSerialization.data(fromPropertyList: merged, format: .binary, options: 0)
         try ExtendedAttributes.set(keywordsAttribute, data, at: url)
     }
 

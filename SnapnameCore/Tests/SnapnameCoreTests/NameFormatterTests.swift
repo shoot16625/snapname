@@ -68,4 +68,11 @@ final class NameFormatterTests: XCTestCase {
         let s = NameSuggestion(slug: "a", slugLocalized: nil, keywords: (1...12).map { "k\($0)" })
         XCTAssertEqual(NameFormatter(options: NameOptions()).tags(for: s).count, 8)
     }
+    func testTimestampFormatCannotInjectPathSeparators() {
+        let f = NameFormatter(options: NameOptions(timestampFormat: "yyyy/MM/dd"), timeZone: tokyo)
+        let name = f.baseName(for: .init(slug: "a", slugLocalized: nil, keywords: []), capturedAt: date, pathExtension: "png")
+        XCTAssertEqual(name, "20261208_a")
+        let colon = NameFormatter(options: NameOptions(timestampFormat: "HH:mm"), timeZone: tokyo)
+        XCTAssertEqual(colon.baseName(for: .init(slug: "a", slugLocalized: nil, keywords: []), capturedAt: date, pathExtension: "png"), "1432_a")
+    }
 }

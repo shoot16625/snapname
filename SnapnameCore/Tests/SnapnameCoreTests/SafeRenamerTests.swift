@@ -74,4 +74,25 @@ final class SafeRenamerExactTests: XCTestCase {
             XCTAssertEqual($0 as? RenameError, .fileMissing)
         }
     }
+
+    func testRejectsInvalidBaseNames() throws {
+        let d = TempDirectory(); let src = d.touch("a.png")
+        for bad in ["a/b", "..", ".", "", "a\0b"] {
+            XCTAssertThrowsError(try SafeRenamer.rename(src, toBaseName: bad, pathExtension: "png"), bad) {
+                XCTAssertEqual($0 as? RenameError, .invalidName)
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: d.url.path), ["a.png"])
+    }
+
+    func testRenameExactRejectsInvalidDestinationNames() throws {
+        let d = TempDirectory(); let src = d.touch("a.png")
+        for bad in ["..", "a\0b"] {
+            let dst = d.url.appendingPathComponent("sub").deletingLastPathComponent().appendingPathComponent(bad)
+            XCTAssertThrowsError(try SafeRenamer.renameExact(src, to: dst), bad) {
+                XCTAssertEqual($0 as? RenameError, .invalidName)
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: d.url.path), ["a.png"])
+    }
 }
