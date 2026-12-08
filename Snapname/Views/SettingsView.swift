@@ -81,6 +81,10 @@ struct SettingsView: View {
                 }
                 if model.folders.isEmpty { Text("フォルダが選ばれていません").foregroundStyle(.secondary) }
                 Button("追加…") { Task { await model.addFolder() } }
+                Text("スクショが保存されるフォルダを選んでください。分からないときは ⌘⇧5 を押して「オプション」→「保存先」で確かめられます。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Toggle("画面収録も対象にする", isOn: $draft.includeScreenRecordings)
             }
             Section("起動") {

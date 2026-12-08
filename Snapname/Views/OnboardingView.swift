@@ -17,6 +17,9 @@ struct OnboardingView: View {
             Text("snapname へようこそ").font(.title.bold())
 
             step("1. スクショのフォルダを選ぶ（必須）") {
+                Text("スクショが保存されるフォルダを選んでください。分からないときは ⌘⇧5 を押して「オプション」→「保存先」で確かめられます。")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(model.folders, id: \.self) { Text($0.path).lineLimit(1).truncationMode(.middle) }
                 Button("フォルダを選ぶ…") { Task { await model.addFolder() } }
             }
