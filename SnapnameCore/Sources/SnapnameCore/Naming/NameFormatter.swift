@@ -1,0 +1,79 @@
+import Foundation
+
+public struct NameFormatter: Sendable {
+    public static let maxTags = 8
+
+    private let options: NameOptions
+    private let timeZone: TimeZone
+
+    public init(options: NameOptions, timeZone: TimeZone = .current) {
+        self.options = options
+        self.timeZone = timeZone
+    }
+
+    /// 拡張子なしの名前。slug が空、または収める余地がなければ nil。
+    public func baseName(for suggestion: NameSuggestion, capturedAt: Date) -> String? {
+        build(for: suggestion, capturedAt: capturedAt, reserved: 0)
+    }
+
+    public func fileName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String) -> String? {
+        let suffix = pathExtension.isEmpty ? "" : ".\(pathExtension)"
+        guard let base = build(for: suggestion, capturedAt: capturedAt, reserved: suffix.count) else { return nil }
+        return base + suffix
+    }
+
+    public func tags(for suggestion: NameSuggestion) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for keyword in suggestion.keywords {
+            let tag = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+            if tag.isEmpty { continue }
+            if options.language == .english, !tag.unicodeScalars.allSatisfy(\.isASCII) { continue }
+            guard seen.insert(tag.lowercased()).inserted else { continue }
+            result.append(tag)
+            if result.count == Self.maxTags { break }
+        }
+        return result
+    }
+
+    private func build(for suggestion: NameSuggestion, capturedAt: Date, reserved: Int) -> String? {
+        let slug = resolvedSlug(for: suggestion)
+        guard !slug.isEmpty else { return nil }
+
+        var prefix = ""
+        if options.includeTimestamp {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = timeZone
+            formatter.dateFormat = options.timestampFormat
+            prefix = formatter.string(from: capturedAt) + "_"
+        }
+
+        let budget = options.maxLength - prefix.count - reserved
+        guard budget >= 1 else { return nil }
+        let truncated = Self.truncate(slug, to: budget)
+        guard !truncated.isEmpty else { return nil }
+        return prefix + truncated
+    }
+
+    private func resolvedSlug(for suggestion: NameSuggestion) -> String {
+        if options.language == .localized, let localized = suggestion.slugLocalized {
+            let slug = Slug.localized(localized)
+            if !slug.isEmpty { return slug }
+        }
+        return Slug.ascii(suggestion.slug)
+    }
+
+    private static func truncate(_ slug: String, to limit: Int) -> String {
+        guard slug.count > limit else { return slug }
+        let head = Array(slug).prefix(limit)
+        var cut = String(head)
+        // 次の文字がハイフンなら head はちょうど語の切れ目。そうでなければ直前のハイフンまで戻る。
+        let nextIsHyphen = Array(slug)[limit] == "-"
+        if !nextIsHyphen, let idx = head.lastIndex(of: "-") {
+            cut = String(head[..<idx])
+        }
+        while cut.hasSuffix("-") { cut.removeLast() }
+        return cut
+    }
+}
