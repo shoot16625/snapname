@@ -18,6 +18,8 @@ final class AppModel {
     /// True for 2 seconds after a rename when notifications are not allowed.
     private(set) var flashing = false
     @ObservationIgnored private var flashTask: Task<Void, Never>?
+    /// Folders (by key) whose "name unprocessed screenshots" run is in progress.
+    private(set) var processingFolders: Set<String> = []
 
     private struct Watch {
         let pipeline: WatchPipeline
@@ -117,7 +119,12 @@ final class AppModel {
 
     /// Undoes a rename. Failures are reported through `onMessage`.
     func undo(_ id: UUID) async {
-        guard let record = recent.first(where: { $0.id == id }) else { return }
+        // The store loads its file in init, so this works even before `recent` is filled.
+        guard let record = await history.records().first(where: { $0.id == id }) else {
+            recent = await history.records()
+            onMessage?(Self.message(for: UndoError.renamedFileMissing))
+            return
+        }
         do {
             _ = try await history.undo(id: id)
             recent = await history.records()
@@ -131,7 +138,11 @@ final class AppModel {
 
     /// "Edit name": renames the file to `baseName`. Failures are reported through `onMessage`.
     func rename(_ id: UUID, to baseName: String) async {
-        guard let record = recent.first(where: { $0.id == id }) else { return }
+        guard let record = await history.records().first(where: { $0.id == id }) else {
+            recent = await history.records()
+            onMessage?(Self.message(for: UndoError.renamedFileMissing))
+            return
+        }
         do {
             let url = try await history.rename(id: id, toBaseName: baseName)
             recent = await history.records()
@@ -143,7 +154,12 @@ final class AppModel {
             recent = await history.records()
             // The core can throw when saving the history after the file was already renamed.
             if let now = recent.first(where: { $0.id == id }), now.renamedURL != record.renamedURL,
-               Self.exists(now.renamedURL) { return }
+               Self.exists(now.renamedURL) {
+                var updated = now
+                updated.warnings = []
+                onRenamed?(updated)
+                return
+            }
             onMessage?(Self.message(for: error))
         }
     }
@@ -156,13 +172,21 @@ final class AppModel {
 
     /// Processes files the user confirmed. Reports one summary instead of a notification per file.
     func processExisting(_ urls: [URL], in folder: URL) async {
-        guard let watch = watches[FolderAccess.key(folder)] else { return }
+        let key = FolderAccess.key(folder)
+        guard let watch = watches[key], !processingFolders.contains(key) else { return }
+        processingFolders.insert(key)
+        defer { processingFolders.remove(key) }
         var renamed = 0
+        var failed = 0
         for await event in await watch.pipeline.processExisting(urls) {
-            if case .renamed = event { renamed += 1 }
+            switch event {
+            case .renamed: renamed += 1
+            case .failed: failed += 1
+            case .skipped: break
+            }
         }
         recent = await history.records()
-        onMessage?("\(renamed) 件に名前を付けました")
+        onMessage?(failed > 0 ? "\(renamed) 件に名前を付けました（\(failed) 件は失敗）" : "\(renamed) 件に名前を付けました")
     }
 
     private static func exists(_ url: URL) -> Bool {

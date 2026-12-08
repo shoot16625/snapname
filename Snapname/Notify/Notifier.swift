@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SnapnameCore
 import UserNotifications
@@ -34,7 +35,17 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         Task {
             let status = await center.notificationSettings().authorizationStatus
             guard status == .authorized || status == .provisional else {
-                model.flash()
+                if recordID != nil {
+                    model.flash()
+                } else {
+                    // Not a rename: never show the success icon. The app is menu-bar only, so activate it first.
+                    NSApp.activate()
+                    let alert = NSAlert()
+                    alert.messageText = "snapname"
+                    alert.informativeText = body
+                    alert.addButton(withTitle: "OK")
+                    alert.runModal()
+                }
                 return
             }
             let content = UNMutableNotificationContent()
@@ -78,7 +89,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         switch action {
         case "undo": await model.undo(id)
         case "edit":
-            if let text, !text.trimmingCharacters(in: .whitespaces).isEmpty { await model.rename(id, to: text) }
+            if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { await model.rename(id, to: text) }
         default: break
         }
     }

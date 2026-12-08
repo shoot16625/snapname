@@ -20,6 +20,7 @@ struct MenuContent: View {
                     Button("Finder で表示") {
                         NSWorkspace.shared.activateFileViewerSelecting([record.renamedURL])
                     }
+                    .disabled(!FileManager.default.fileExists(atPath: record.renamedURL.path))
                 }
             }
         }
@@ -29,7 +30,7 @@ struct MenuContent: View {
                    : "このフォルダの未処理のスクショに名前を付ける…") {
                 Task { await confirmAndProcess(folder) }
             }
-            .disabled(model.blockedByOtherEdition)
+            .disabled(model.blockedByOtherEdition || model.processingFolders.contains(FolderAccess.key(folder)))
         }
         Divider()
         SettingsLink { Text("設定…") }
