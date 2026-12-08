@@ -13,6 +13,11 @@ final class AppModel {
     private(set) var blockedByOtherEdition = false
     /// Called after each rename (Task 9 posts the notification from here).
     @ObservationIgnored var onRenamed: ((RenameRecord) -> Void)?
+    /// Called with a short message for results the user should see (failures, bulk results).
+    @ObservationIgnored var onMessage: ((String) -> Void)?
+    /// True for 2 seconds after a rename when notifications are not allowed.
+    private(set) var flashing = false
+    @ObservationIgnored private var flashTask: Task<Void, Never>?
 
     private struct Watch {
         let pipeline: WatchPipeline
@@ -96,6 +101,81 @@ final class AppModel {
         unwatch(url)
         folders.removeAll { FolderAccess.key($0) == FolderAccess.key(url) }
         access.remove(url)
+    }
+
+    // MARK: - Menu and notification actions
+
+    func flash() {
+        flashTask?.cancel()
+        flashing = true
+        flashTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.flashing = false
+        }
+    }
+
+    /// Undoes a rename. Failures are reported through `onMessage`.
+    func undo(_ id: UUID) async {
+        guard let record = recent.first(where: { $0.id == id }) else { return }
+        do {
+            _ = try await history.undo(id: id)
+            recent = await history.records()
+        } catch {
+            recent = await history.records()
+            // A failure after the file was moved back (e.g. saving the history) is still a success.
+            let done = !recent.contains { $0.id == id } && Self.exists(record.originalURL)
+            if !done { onMessage?(Self.message(for: error)) }
+        }
+    }
+
+    /// "Edit name": renames the file to `baseName`. Failures are reported through `onMessage`.
+    func rename(_ id: UUID, to baseName: String) async {
+        guard let record = recent.first(where: { $0.id == id }) else { return }
+        do {
+            let url = try await history.rename(id: id, toBaseName: baseName)
+            recent = await history.records()
+            var updated = recent.first { $0.id == id } ?? record
+            updated.renamedURL = url
+            updated.warnings = []
+            onRenamed?(updated)
+        } catch {
+            recent = await history.records()
+            // The core can throw when saving the history after the file was already renamed.
+            if let now = recent.first(where: { $0.id == id }), now.renamedURL != record.renamedURL,
+               Self.exists(now.renamedURL) { return }
+            onMessage?(Self.message(for: error))
+        }
+    }
+
+    /// Files in `folder` that would be processed if the user asks (nothing is processed here).
+    func unprocessed(in folder: URL) async -> [URL] {
+        guard let watch = watches[FolderAccess.key(folder)] else { return [] }
+        return await watch.pipeline.unprocessedCaptures()
+    }
+
+    /// Processes files the user confirmed. Reports one summary instead of a notification per file.
+    func processExisting(_ urls: [URL], in folder: URL) async {
+        guard let watch = watches[FolderAccess.key(folder)] else { return }
+        var renamed = 0
+        for await event in await watch.pipeline.processExisting(urls) {
+            if case .renamed = event { renamed += 1 }
+        }
+        recent = await history.records()
+        onMessage?("\(renamed) 件に名前を付けました")
+    }
+
+    private static func exists(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil
+    }
+
+    private static func message(for error: Error) -> String {
+        switch error {
+        case UndoError.originalNameTaken: "元の名前のファイルが既にあります"
+        case UndoError.fileChanged, UndoError.renamedFileMissing: "ファイルが移動または変更されたため戻せません"
+        case RenameError.invalidName: "その名前は使えません"
+        default: "操作できませんでした"
+        }
     }
 
     // MARK: - Watching
