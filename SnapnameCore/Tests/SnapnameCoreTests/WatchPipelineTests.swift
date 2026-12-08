@@ -145,6 +145,21 @@ final class WatchPipelineTests: XCTestCase {
         XCTAssertEqual(count, 2)
     }
 
+    /// macOS writes a recording in place and the QuickTime author only exists once it is finished,
+    /// so a movie that is not recognised yet must be re-checked after the write completes.
+    func testRecordingRecognisedOnlyAfterWriteCompletesIsProcessed() async throws {
+        let r = rig(waitForWrite: { url in
+            try? FileManager.default.removeItem(at: url)
+            try? await MovieFixture.write(to: url, author: "ReplayKitRecording")
+            return true
+        })
+        let events = EventCollector(await r.pipeline.start())
+        let url = r.dir.touch("ss_ 2026-12-08 17.38.15.mov")
+        r.source.send(url)
+        let event = await events.next(0)
+        if case .skipped(_, let reason) = event { XCTAssertNotEqual(reason, .notScreenCapture) }
+    }
+
     func testVanishedFileIsSkipped() async throws {
         let r = rig(waitForWrite: { $0.lastPathComponent.contains("14.32.10") ? false : true })
         let events = EventCollector(await r.pipeline.start())

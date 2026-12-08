@@ -187,7 +187,12 @@ public actor WatchPipeline {
         // Settings as they were when this file's handling began, even if `update` runs meanwhile.
         let filter = self.filter
         let snapnamer = self.snapnamer
-        if case .skip(let reason) = await filter.decision(for: url) { return .skipped(url, reason) }
+        // A recording is written in place and gets its QuickTime author at the end, so an unrecognised
+        // movie is judged again after the write completes; everything else is skipped right away.
+        if case .skip(let reason) = await filter.decision(for: url),
+           !(reason == .notScreenCapture && ScreenCaptureDetector.isMovie(url)) {
+            return .skipped(url, reason)
+        }
         guard await waitForWrite(url) else { return .skipped(url, .missing) }
         if case .skip(let reason) = await filter.decision(for: url) { return .skipped(url, reason) }
         if skipKnown, let id = FileTagger.fileIdentifier(of: url), known.contains(id) {
