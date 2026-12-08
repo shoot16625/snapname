@@ -34,8 +34,17 @@ public struct OllamaGenerator: NameGenerator {
     /// The JSON shape asked for. Language C asks for English and Japanese keywords separately.
     static func format(for language: NameLanguage) -> [String: Any] {
         let keywordFields = language == .bilingual ? ["keywordsEnglish", "keywordsJapanese"] : ["keywords"]
-        var properties: [String: Any] = ["slug": ["type": "string"], "slugLocalized": ["type": "string"]]
-        for field in keywordFields { properties[field] = ["type": "array", "items": ["type": "string"]] }
+        let descriptions = [
+            "keywords": Prompt.FieldDescription.keywords, "keywordsEnglish": Prompt.FieldDescription.keywordsEnglish,
+            "keywordsJapanese": Prompt.FieldDescription.keywordsJapanese,
+        ]
+        var properties: [String: Any] = [
+            "slug": ["type": "string", "description": Prompt.FieldDescription.slug],
+            "slugLocalized": ["type": "string", "description": Prompt.FieldDescription.slugLocalized],
+        ]
+        for field in keywordFields {
+            properties[field] = ["type": "array", "items": ["type": "string"], "description": descriptions[field] ?? ""]
+        }
         return ["type": "object", "properties": properties, "required": ["slug", "slugLocalized"] + keywordFields]
     }
 
@@ -58,6 +67,8 @@ public struct OllamaGenerator: NameGenerator {
     }
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
+        let image = sendImage && Self.isImage(imageURL) ? try? Data(contentsOf: imageURL) : nil
+        guard image != nil || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         var body: [String: Any] = [
             "model": model,
             "system": Prompt.instructions(for: language),
@@ -66,9 +77,7 @@ public struct OllamaGenerator: NameGenerator {
             "think": false,
             "format": Self.format(for: language),
         ]
-        if sendImage, Self.isImage(imageURL), let data = try? Data(contentsOf: imageURL) {
-            body["images"] = [data.base64EncodedString()]
-        }
+        if let image { body["images"] = [image.base64EncodedString()] }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/generate"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

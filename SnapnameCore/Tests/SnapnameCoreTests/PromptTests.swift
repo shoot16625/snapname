@@ -45,7 +45,7 @@ final class PromptTests: XCTestCase {
         XCTAssertTrue(bilingual.contains("keywordsJapanese:"), bilingual)
         XCTAssertTrue(bilingual.contains("even when the screen is in English"), bilingual)
         let localized = Prompt.instructions(for: .localized)
-        XCTAssertTrue(localized.contains("keywords: 3 to 8 search keywords, mixing Japanese and English."), localized)
+        XCTAssertTrue(localized.contains("keywords: 3 to 8 search keywords, mixing Japanese and English"), localized)
     }
 
     func testMergeInterleavesAndDedupesCaseInsensitively() {
@@ -61,5 +61,68 @@ final class PromptTests: XCTestCase {
         XCTAssertTrue(text.contains("only a hint"), text)
         XCTAssertTrue(text.contains("Never put a web browser's name"), text)
         XCTAssertTrue(text.contains("site or service name"), text)
+    }
+
+    func testInstructionsAskForConcreteSubjectFirst() {
+        for language in [NameLanguage.english, .localized, .bilingual] {
+            let text = Prompt.instructions(for: language)
+            XCTAssertTrue(text.contains("start slug with the concrete subject"), text)
+            XCTAssertTrue(text.contains("Terminal, Xcode, Slack or VS Code"), text)
+            XCTAssertTrue(text.contains("proper nouns seen on screen"), text)
+            for generic in ["recording", "screen", "video", "quicktime", "naming", "page", "app", "document",
+                            "overview", "management", "saas"] {
+                XCTAssertTrue(text.contains(generic), generic)
+            }
+        }
+    }
+
+    func testInstructionsForbidInventedJapaneseKeywords() {
+        let bilingual = Prompt.instructions(for: .bilingual)
+        XCTAssertTrue(bilingual.contains("a Japanese translation of one of the English keywords"), bilingual)
+        XCTAssertTrue(bilingual.contains("Japanese words that appear in the on-screen text"), bilingual)
+        for language in [NameLanguage.english, .localized, .bilingual] {
+            let text = Prompt.instructions(for: language)
+            XCTAssertTrue(text.contains("keep their original spelling"), text)
+        }
+    }
+
+    func testInputMarksScreenRecordingAsContextOnly() {
+        let recording = Prompt.input(for: ImageAnalysis(recognizedText: "Deploy", labels: [], isScreenRecording: true))
+        XCTAssertTrue(recording.contains("screen recording"), recording)
+        XCTAssertTrue(recording.contains("not the fact that it was recorded"), recording)
+        let still = Prompt.input(for: ImageAnalysis(recognizedText: "Deploy", labels: []))
+        XCTAssertFalse(still.localizedCaseInsensitiveContains("recording"), still)
+    }
+
+    func testInputDropsTheScreenshotLabel() {
+        let input = Prompt.input(for: ImageAnalysis(recognizedText: "Deploy", labels: ["screenshot", "document", "text"]))
+        XCTAssertTrue(input.contains("Labels: document, text"), input)
+        XCTAssertFalse(input.contains("screenshot"), input)
+        let only = Prompt.input(for: ImageAnalysis(recognizedText: "Deploy", labels: ["Screenshot"]))
+        XCTAssertFalse(only.contains("Labels"), only)
+    }
+
+    func testFieldDescriptionsCarryTheRules() {
+        XCTAssertTrue(Prompt.FieldDescription.slug.contains("first the product, service, app or tool"))
+        XCTAssertTrue(Prompt.FieldDescription.keywordsJapanese.contains("translation of one of the English keywords"))
+        XCTAssertTrue(Prompt.FieldDescription.keywordsJapanese.contains("original spelling"))
+    }
+
+    func testNothingToReadWithoutTextOrLabels() {
+        XCTAssertFalse(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "", labels: [])))
+        XCTAssertFalse(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: " \n", labels: ["screenshot"], appName: "Finder")))
+        XCTAssertTrue(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "Deploy", labels: [])))
+        XCTAssertTrue(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "", labels: ["sky"])))
+    }
+
+    func testFoundationModelsRefusesToGuessFromNothing() async {
+        // A wallpaper with no text and no labels: the model would invent a name, so it is not asked.
+        do {
+            _ = try await FoundationModelsGenerator().suggest(
+                for: ImageAnalysis(recognizedText: "", labels: []), imageURL: URL(fileURLWithPath: "/dev/null"))
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? NameGeneratorError, .nothingToRead)
+        }
     }
 }

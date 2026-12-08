@@ -37,6 +37,9 @@ final class OllamaGeneratorTests: XCTestCase {
         let format = try XCTUnwrap(body["format"] as? [String: Any])
         XCTAssertEqual(Set(try XCTUnwrap(format["required"] as? [String])), ["slug", "slugLocalized", "keywordsEnglish", "keywordsJapanese"])
         XCTAssertEqual(body["system"] as? String, Prompt.instructions(for: .bilingual))
+        let properties = try XCTUnwrap(format["properties"] as? [String: [String: Any]])
+        XCTAssertEqual(properties["slug"]?["description"] as? String, Prompt.FieldDescription.slug)
+        XCTAssertEqual(properties["keywordsJapanese"]?["description"] as? String, Prompt.FieldDescription.keywordsJapanese)
     }
 
     func testBilingualMergesBothKeywordLists() async throws {
@@ -63,6 +66,26 @@ final class OllamaGeneratorTests: XCTestCase {
         let format = try XCTUnwrap(body["format"] as? [String: Any])
         XCTAssertEqual(Set(try XCTUnwrap(format["required"] as? [String])), ["slug", "slugLocalized", "keywords"])
         XCTAssertEqual(body["system"] as? String, Prompt.instructions(for: .english))
+    }
+
+    func testTextOnlyOllamaRefusesToGuessFromNothing() async {
+        StubURLProtocol.respond(json: okJSON)
+        let empty = ImageAnalysis(recognizedText: "", labels: [])
+        do {
+            _ = try await OllamaGenerator(model: "m", session: .stubbed).suggest(for: empty, imageURL: pngURL)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? NameGeneratorError, .nothingToRead)
+        }
+        XCTAssertNil(StubURLProtocol.lastJSONBody)
+    }
+
+    func testOllamaWithImageStillNamesTextlessImages() async throws {
+        StubURLProtocol.respond(json: okJSON)
+        let empty = ImageAnalysis(recognizedText: "", labels: [])
+        let s = try await OllamaGenerator(model: "m", sendImage: true, language: .localized, session: .stubbed)
+            .suggest(for: empty, imageURL: pngURL)
+        XCTAssertEqual(s.slug, "deploy-error")
     }
 
     private func bilingualJSON(english: String, japanese: String) -> String {

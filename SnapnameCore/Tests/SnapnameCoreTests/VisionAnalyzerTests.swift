@@ -9,6 +9,7 @@ final class VisionAnalyzerTests: XCTestCase {
         XCTAssertTrue(a.recognizedText.localizedCaseInsensitiveContains("deploy failed"))
         XCTAssertTrue(a.recognizedText.contains("デプロイ"))
         XCTAssertNil(a.appName)
+        XCTAssertFalse(a.isScreenRecording)
     }
 
     func testTruncatesText() async throws {
@@ -24,6 +25,7 @@ final class VisionAnalyzerTests: XCTestCase {
         let url = try await FixtureImage.movie(lines: ["Recording Demo"], in: d, name: "r.mov")
         let a = try await VisionAnalyzer().analyze(fileAt: url)
         XCTAssertTrue(a.recognizedText.localizedCaseInsensitiveContains("recording demo"))
+        XCTAssertTrue(a.isScreenRecording)
     }
 }
 

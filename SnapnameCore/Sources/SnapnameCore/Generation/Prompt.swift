@@ -5,30 +5,55 @@ enum Prompt {
     /// A (english) one English list, B (localized) one mixed list, C (bilingual) separate English and Japanese lists.
     static func instructions(for language: NameLanguage) -> String {
         """
-        You name screenshots from what the screen shows. Reply with:
-        - slug: a short English name for the content on screen, 2 to 6 lowercase words joined by hyphens (kebab-case).
+        You name screenshots and screen recordings from the text read on screen. Reply with:
+        - slug: 2 to 6 lowercase English words joined by hyphens: start slug with the concrete subject
+        (the specific product, service, site, app or tool shown, spelled as on screen),
+        then the specific topic (a title, heading, repository, project or task on screen).
+        The first lines of text are usually the window, site or app title.
         - slugLocalized: a short name in the main language of the screen (may be the same as slug if it is English).
         \(keywordInstructions(for: language))
-        Describe the content: the site or service name, the document title and the headings visible on screen.
-        The frontmost app is only a hint; prefer the site or service name shown on screen over the app showing it.
-        Never put a web browser's name (such as Chrome, Safari, Firefox or Edge) in slug or keywords,
+        Rules:
+        - Be concrete. Prefer proper nouns seen on screen (product names, repository names, titles) over descriptions.
+        - Avoid generic words (recording, screen, screenshot, video, quicktime, naming, page, app, document,
+        overview, management, saas) unless that word is the actual subject.
+        - The frontmost app is only a hint; prefer the site or service name shown on screen over the app showing it.
+        An app that is not a web browser (such as Terminal, Xcode, Slack or VS Code) may be the subject
+        when the app itself is what is shown. When the text names no product or service,
+        start slug with the frontmost app's name (unless it is a web browser).
+        - Never start slug with a number.
+        - Use only names and words found in the input; never make up a product, service, title or topic.
+        - Product, service, brand and app names keep their original spelling in every field; never write them in katakana.
+        - Never put a web browser's name (such as Chrome, Safari, Firefox or Edge) in slug or keywords,
         unless the screen itself is about the browser.
-        Never include dates or the word "screenshot".
+        - Never include dates or the word "screenshot".
         """
     }
 
     private static func keywordInstructions(for language: NameLanguage) -> String {
         switch language {
         case .english:
-            "- keywords: 3 to 8 search keywords in English only."
+            "- keywords: 3 to 8 search keywords in English only, most specific first."
         case .localized:
-            "- keywords: 3 to 8 search keywords, mixing Japanese and English."
+            "- keywords: 3 to 8 search keywords, mixing Japanese and English, taken from what is on screen."
         case .bilingual:
             """
-            - keywordsEnglish: 2 to 4 search keywords in English.
-            - keywordsJapanese: 2 to 4 search keywords in Japanese, even when the screen is in English (translate them).
+            - keywordsEnglish: 2 to 4 search keywords in English, most specific first.
+            - keywordsJapanese: 2 to 4 search keywords written in Japanese (kana or kanji), even when the screen is in English.
+            Each one must be either a Japanese translation of one of the English keywords
+            or Japanese words that appear in the on-screen text. Never add a name or topic that is not on screen.
             """
         }
+    }
+
+    /// The field descriptions given to the model (Foundation Models @Guide and the Ollama JSON schema).
+    enum FieldDescription {
+        static let slug = "2-6 lowercase English words joined by hyphens: first the product, service, app or tool "
+            + "shown (often named in the first lines of text), then the specific topic or title; no generic words"
+        static let slugLocalized = "A short name in the main language of the screen"
+        static let keywords = "Search keywords taken from what is on screen; names keep their original spelling"
+        static let keywordsEnglish = "Search keywords in English, most specific first"
+        static let keywordsJapanese = "Search keywords written in Japanese: each is a translation of one of the English "
+            + "keywords or Japanese words visible on screen; product names keep their original spelling"
     }
 
     /// Language C's keywords: English and Japanese taken in turn (so both survive the tag limit),
@@ -45,11 +70,29 @@ enum Prompt {
         return result
     }
 
+    /// Whether the analysis gives a text-only model anything to name. Without text or labels it invents a name.
+    static func hasSomethingToRead(_ analysis: ImageAnalysis) -> Bool {
+        !analysis.recognizedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !usefulLabels(analysis.labels).isEmpty
+    }
+
+    /// Every capture is classified as a screenshot, so that label only invites the model to say so.
+    private static func usefulLabels(_ labels: [String]) -> [String] {
+        labels.filter { $0.lowercased() != "screenshot" }
+    }
+
     static func input(for analysis: ImageAnalysis) -> String {
         var parts: [String] = []
         if let app = appHint(for: analysis.appName) { parts.append("Frontmost app (hint only): \(app)") }
-        if !analysis.labels.isEmpty { parts.append("Labels: \(analysis.labels.joined(separator: ", "))") }
-        parts.append("Text on screen:\n\(String(analysis.recognizedText.prefix(2000)))")
+        if analysis.isScreenRecording {
+            parts.append(
+                "Source: frames of a screen recording (context only; name what was on screen, "
+                    + "not the fact that it was recorded)")
+        }
+        let labels = usefulLabels(analysis.labels)
+        if !labels.isEmpty { parts.append("Labels: \(labels.joined(separator: ", "))") }
+        let text = String(analysis.recognizedText.prefix(2000))
+        parts.append(text.isEmpty ? "Text on screen: (none recognized)" : "Text on screen:\n\(text)")
         return parts.joined(separator: "\n")
     }
 

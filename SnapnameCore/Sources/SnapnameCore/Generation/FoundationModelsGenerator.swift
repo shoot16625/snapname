@@ -4,24 +4,24 @@ import FoundationModels
 /// Languages A and B: one keyword list.
 @Generable
 struct GeneratedName {
-    @Guide(description: "2-6 lowercase English words joined by hyphens, describing the content on screen")
+    @Guide(description: Prompt.FieldDescription.slug)
     var slug: String
-    @Guide(description: "A short name in the main language of the screen")
+    @Guide(description: Prompt.FieldDescription.slugLocalized)
     var slugLocalized: String
-    @Guide(description: "Search keywords", .count(3...8))
+    @Guide(description: Prompt.FieldDescription.keywords, .count(3...8))
     var keywords: [String]
 }
 
 /// Language C: English and Japanese keywords asked for separately, so the Japanese ones are not left out.
 @Generable
 struct GeneratedBilingualName {
-    @Guide(description: "2-6 lowercase English words joined by hyphens, describing the content on screen")
+    @Guide(description: Prompt.FieldDescription.slug)
     var slug: String
-    @Guide(description: "A short name in the main language of the screen")
+    @Guide(description: Prompt.FieldDescription.slugLocalized)
     var slugLocalized: String
-    @Guide(description: "Search keywords in English", .count(2...4))
+    @Guide(description: Prompt.FieldDescription.keywordsEnglish, .count(2...4))
     var keywordsEnglish: [String]
-    @Guide(description: "Search keywords in Japanese, translated if the screen is in English", .maximumCount(4))
+    @Guide(description: Prompt.FieldDescription.keywordsJapanese, .maximumCount(4))
     var keywordsJapanese: [String]
 }
 
@@ -44,6 +44,7 @@ public struct FoundationModelsGenerator: NameGenerator {
     }
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
+        guard Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         let session = LanguageModelSession(instructions: Prompt.instructions(for: language))
         let input = Prompt.input(for: analysis)
         if language == .bilingual {

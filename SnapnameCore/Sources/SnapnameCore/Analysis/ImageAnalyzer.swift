@@ -34,7 +34,8 @@ public struct VisionAnalyzer: ImageAnalyzer {
             }
         }
 
-        if ["mov", "mp4"].contains(url.pathExtension.lowercased()) {
+        let isMovie = ["mov", "mp4"].contains(url.pathExtension.lowercased())
+        if isMovie {
             let frames = try await VideoFrames.extract(from: url)
             let results = try await withThrowingTaskGroup(of: (Int, Recognition).self) { group in
                 for (i, frame) in frames.enumerated() {
@@ -55,7 +56,7 @@ public struct VisionAnalyzer: ImageAnalyzer {
             .prefix(maxLabels)
             .map(\.key)
         let text = String(lines.joined(separator: "\n").prefix(maxTextLength))
-        return ImageAnalysis(recognizedText: text, labels: labels, appName: nil)
+        return ImageAnalysis(recognizedText: text, labels: labels, appName: nil, isScreenRecording: isMovie)
     }
 
     private enum Input: Sendable {
