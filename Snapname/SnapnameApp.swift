@@ -18,10 +18,29 @@ struct SnapnameApp: App {
             MenuContent(model: model)
         } label: {
             Image(systemName: model.flashing ? "checkmark.circle" : "text.viewfinder")
+                .modifier(OnboardingLauncher())
         }
         .menuBarExtraStyle(.menu)
+        Window("snapname", id: "onboarding") {
+            OnboardingView(model: model)
+        }
+        .windowResizability(.contentSize)
         Settings {
-            Text("設定")
+            SettingsView(model: model)
+        }
+    }
+}
+
+/// Opens the onboarding window once at launch when it has not been completed.
+private struct OnboardingLauncher: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("onboardingDone") private var onboardingDone = false
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard !onboardingDone else { return }
+            openWindow(id: "onboarding")
+            NSApp.activate()
         }
     }
 }
