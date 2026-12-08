@@ -101,8 +101,12 @@ public actor WatchPipeline {
 
     /// Files directly in the folder that would be processed (the menu's "name unprocessed screenshots").
     /// Only files that still have macOS's default name: a name the user gave by hand is never replaced.
-    public func unprocessedCaptures() -> [URL] {
-        directChildren().filter { Self.hasDefaultName($0) && filter.decision(for: $0) == .process }
+    public func unprocessedCaptures() async -> [URL] {
+        var result: [URL] = []
+        for url in directChildren() where Self.hasDefaultName(url) {
+            if await filter.decision(for: url) == .process { result.append(url) }
+        }
+        return result
     }
 
     /// Processes files the user confirmed, with the same flow but without the remembered-files check.
@@ -183,9 +187,9 @@ public actor WatchPipeline {
         // Settings as they were when this file's handling began, even if `update` runs meanwhile.
         let filter = self.filter
         let snapnamer = self.snapnamer
-        if case .skip(let reason) = filter.decision(for: url) { return .skipped(url, reason) }
+        if case .skip(let reason) = await filter.decision(for: url) { return .skipped(url, reason) }
         guard await waitForWrite(url) else { return .skipped(url, .missing) }
-        if case .skip(let reason) = filter.decision(for: url) { return .skipped(url, reason) }
+        if case .skip(let reason) = await filter.decision(for: url) { return .skipped(url, reason) }
         if skipKnown, let id = FileTagger.fileIdentifier(of: url), known.contains(id) {
             return .skipped(url, .alreadyProcessed)
         }

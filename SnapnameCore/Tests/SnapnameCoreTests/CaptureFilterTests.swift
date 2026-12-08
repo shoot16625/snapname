@@ -4,46 +4,54 @@ import XCTest
 final class CaptureFilterTests: XCTestCase {
     private let shot = "スクリーンショット 2026-12-08 14.32.10.png"
 
-    func testScreenshotIsProcessed() {
+    func testScreenshotIsProcessed() async throws {
         let d = TempDirectory()
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: false).decision(for: d.touch(shot)), .process)
+        let d1 = await CaptureFilter(includeScreenRecordings: false).decision(for: d.touch(shot))
+        XCTAssertEqual(d1, .process)
     }
 
-    func testMissingSkipped() {
+    func testMissingSkipped() async throws {
         let d = TempDirectory()
         let url = d.url.appendingPathComponent(shot)
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: true).decision(for: url), .skip(.missing))
+        let d2 = await CaptureFilter(includeScreenRecordings: true).decision(for: url)
+        XCTAssertEqual(d2, .skip(.missing))
     }
 
-    func testDirectorySkipped() throws {
+    func testDirectorySkipped() async throws {
         let d = TempDirectory()
         let url = d.url.appendingPathComponent("スクリーンショット 2026-12-08 14.32.10.png", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: true).decision(for: url), .skip(.directory))
+        let d3 = await CaptureFilter(includeScreenRecordings: true).decision(for: url)
+        XCTAssertEqual(d3, .skip(.directory))
     }
 
-    func testMovSkippedWhenRecordingsDisabled() {
+    func testMovSkippedWhenRecordingsDisabled() async throws {
         let d = TempDirectory()
         let url = d.touch("画面収録 2026-12-08 14.32.10.mov")
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: false).decision(for: url), .skip(.recordingDisabled))
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: true).decision(for: url), .process)
+        let d4 = await CaptureFilter(includeScreenRecordings: false).decision(for: url)
+        XCTAssertEqual(d4, .skip(.recordingDisabled))
+        let d5 = await CaptureFilter(includeScreenRecordings: true).decision(for: url)
+        XCTAssertEqual(d5, .process)
     }
 
-    func testNonScreenshotSkipped() {
+    func testNonScreenshotSkipped() async throws {
         let d = TempDirectory()
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: true).decision(for: d.touch("notes.png")), .skip(.notScreenCapture))
+        let d6 = await CaptureFilter(includeScreenRecordings: true).decision(for: d.touch("notes.png"))
+        XCTAssertEqual(d6, .skip(.notScreenCapture))
     }
 
-    func testProcessedSkipped() throws {
+    func testProcessedSkipped() async throws {
         let d = TempDirectory()
         let url = d.touch(shot)
         try FileTagger.markProcessed(url)
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: true).decision(for: url), .skip(.alreadyProcessed))
+        let d7 = await CaptureFilter(includeScreenRecordings: true).decision(for: url)
+        XCTAssertEqual(d7, .skip(.alreadyProcessed))
     }
 
-    func testHiddenSkipped() {
+    func testHiddenSkipped() async throws {
         let d = TempDirectory()
         let url = d.touch("." + shot)
-        XCTAssertEqual(CaptureFilter(includeScreenRecordings: true).decision(for: url), .skip(.hidden))
+        let d8 = await CaptureFilter(includeScreenRecordings: true).decision(for: url)
+        XCTAssertEqual(d8, .skip(.hidden))
     }
 }

@@ -21,15 +21,15 @@ public struct CaptureFilter: Sendable {
         self.includeScreenRecordings = includeScreenRecordings
     }
 
-    public func decision(for url: URL) -> CaptureDecision {
+    public func decision(for url: URL) async -> CaptureDecision {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             return .skip(.missing)
         }
         if url.lastPathComponent.hasPrefix(".") { return .skip(.hidden) }
         if isDirectory.boolValue { return .skip(.directory) }
-        if !ScreenCaptureDetector.isScreenCapture(url) { return .skip(.notScreenCapture) }
-        if !includeScreenRecordings, url.pathExtension.lowercased() == "mov" { return .skip(.recordingDisabled) }
+        if await !ScreenCaptureDetector.isScreenCapture(url) { return .skip(.notScreenCapture) }
+        if !includeScreenRecordings, ScreenCaptureDetector.isMovie(url) { return .skip(.recordingDisabled) }
         if FileTagger.isProcessed(url) { return .skip(.alreadyProcessed) }
         return .process
     }
