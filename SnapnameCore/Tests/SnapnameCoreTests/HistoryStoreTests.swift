@@ -48,6 +48,7 @@ final class HistoryStoreTests: XCTestCase {
         let d = TempDirectory(); let orig = d.touch("スクリーンショット 1.png")
         let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
         _ = try FileTagger.addTags(["slack"], to: renamed); try FileTagger.markProcessed(renamed)
+        XCTAssertEqual(try renamed.resourceValues(forKeys: [.tagNamesKey]).tagNames ?? [], ["slack"])
         let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
         let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: ["slack"], date: .now)
         try await h.append(rec)
@@ -82,5 +83,21 @@ final class HistoryStoreTests: XCTestCase {
             XCTAssertEqual(error as? UndoError, .renamedFileMissing)
         }
         let left = await h.records(); XCTAssertTrue(left.isEmpty)
+    }
+
+    func testUndoWhenOriginalFolderGoneKeepsRecordAndFile() async throws {
+        let d = TempDirectory()
+        let sub = d.url.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let renamed = d.touch("x.png", contents: Data("keep".utf8))
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: sub.appendingPathComponent("o.png"), renamedURL: renamed, addedTags: [], date: .now)
+        try await h.append(rec)
+        try FileManager.default.removeItem(at: sub)
+        do { _ = try await h.undo(id: rec.id); XCTFail("expected throw") } catch {
+            XCTAssertEqual(error as? RenameError, .fileMissing)
+        }
+        let count = await h.records().count; XCTAssertEqual(count, 1)
+        XCTAssertEqual(try Data(contentsOf: renamed), Data("keep".utf8))
     }
 }

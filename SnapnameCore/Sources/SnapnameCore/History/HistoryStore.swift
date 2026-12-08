@@ -39,6 +39,11 @@ public actor HistoryStore {
         do {
             try SafeRenamer.renameExact(record.renamedURL, to: record.originalURL)
         } catch RenameError.fileMissing {
+            // ENOENT is also returned when the original's folder is gone; only drop if the renamed file really is.
+            // attributesOfItem does not follow symlinks (lstat).
+            if (try? FileManager.default.attributesOfItem(atPath: record.renamedURL.path)) != nil {
+                throw RenameError.fileMissing
+            }
             drop(id)
             throw UndoError.renamedFileMissing
         } catch RenameError.system(EEXIST) {
@@ -60,6 +65,7 @@ public actor HistoryStore {
     private func save() throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try encoder.encode(items).write(to: fileURL, options: .atomic)
     }
 }
