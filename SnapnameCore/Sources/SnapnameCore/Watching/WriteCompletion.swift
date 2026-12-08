@@ -1,6 +1,7 @@
 import Foundation
 
 public enum WriteCompletion {
+    /// `stableChecks` は同じ大きさを続けて見た回数（2 なら、1 interval のあいだ変わらなかった）。
     /// ファイルの大きさを `interval` ごとに見て、0 より大きい同じ値が `stableChecks` 回続いたら true。
     /// ファイルが消えた・`timeout` を過ぎた・キャンセルされたときは false。
     public static func waitUntilStable(

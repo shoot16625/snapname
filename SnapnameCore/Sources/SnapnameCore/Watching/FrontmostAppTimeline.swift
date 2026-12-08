@@ -11,9 +11,9 @@ public struct FrontmostAppTimeline: Sendable {
     public mutating func record(_ name: String, at date: Date) {
         entries.append(Entry(name: name, date: date))
         entries.sort { $0.date < $1.date }
-        let cutoff = date.addingTimeInterval(-window)
         if entries.count > 1 {
             let latest = entries.removeLast()
+            let cutoff = latest.date.addingTimeInterval(-window)
             entries.removeAll { $0.date < cutoff }
             entries.append(latest)
         }

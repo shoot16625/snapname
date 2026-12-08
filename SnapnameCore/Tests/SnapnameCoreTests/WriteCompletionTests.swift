@@ -7,18 +7,20 @@ final class WriteCompletionTests: XCTestCase {
         let url = d.touch("a.png", contents: Data("x".utf8))
         let writer = Task.detached {
             for _ in 0..<3 {
-                try await Task.sleep(for: .milliseconds(150))
+                try await Task.sleep(for: .milliseconds(50))
                 let h = try FileHandle(forWritingTo: url)
                 try h.seekToEnd(); try h.write(contentsOf: Data("more".utf8)); try h.close()
             }
             return Date()
         }
-        let stable = await WriteCompletion.waitUntilStable(url, interval: .milliseconds(100), stableChecks: 2, timeout: .seconds(10))
-        let finishedWriting = try await writer.value
+        // appends every 50ms (< interval), so the size is never stable until the last append
+        let stable = await WriteCompletion.waitUntilStable(url, interval: .milliseconds(300), stableChecks: 2, timeout: .seconds(10))
         let returnedAt = Date()
+        let sizeAtReturn = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
+        let finishedWriting = try await writer.value
         XCTAssertTrue(stable)
+        XCTAssertEqual(sizeAtReturn, 1 + 3 * 4)
         XCTAssertGreaterThanOrEqual(returnedAt, finishedWriting)
-        XCTAssertEqual(try Data(contentsOf: url).count, 1 + 3 * 4)
     }
 
     func testReturnsTrueForAlreadyStableFile() async {
@@ -30,11 +32,12 @@ final class WriteCompletionTests: XCTestCase {
     func testReturnsFalseWhenFileVanishes() async {
         let d = TempDirectory()
         let url = d.touch("a.png")
-        Task.detached {
+        let deleter = Task.detached {
             try? await Task.sleep(for: .milliseconds(50))
             try? FileManager.default.removeItem(at: url)
         }
         let ok = await WriteCompletion.waitUntilStable(url, interval: .milliseconds(200), stableChecks: 3, timeout: .seconds(5))
+        await deleter.value
         XCTAssertFalse(ok)
     }
 
