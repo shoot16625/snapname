@@ -100,11 +100,13 @@ public actor WatchPipeline {
     }
 
     /// Files directly in the folder that would be processed (the menu's "name unprocessed screenshots").
+    /// Only files that still have macOS's default name: a name the user gave by hand is never replaced.
     public func unprocessedCaptures() -> [URL] {
-        directChildren().filter { filter.decision(for: $0) == .process }
+        directChildren().filter { Self.hasDefaultName($0) && filter.decision(for: $0) == .process }
     }
 
     /// Processes files the user confirmed, with the same flow but without the remembered-files check.
+    /// Files whose name no longer has macOS's default date and time are skipped (`.renamedByUser`).
     public func processExisting(_ urls: [URL]) -> AsyncStream<PipelineEvent> {
         let (stream, continuation) = AsyncStream<PipelineEvent>.makeStream(bufferingPolicy: .unbounded)
         let task = Task { [weak self] in
@@ -112,6 +114,10 @@ public actor WatchPipeline {
             await self.acquire()
             for url in urls {
                 if Task.isCancelled { break }
+                guard Self.hasDefaultName(url) else {
+                    continuation.yield(.skipped(url, .renamedByUser))
+                    continue
+                }
                 continuation.yield(await self.handle(url, skipKnown: false))
             }
             await self.release()
@@ -212,6 +218,10 @@ public actor WatchPipeline {
     }
 
     // MARK: - Folder
+
+    private static func hasDefaultName(_ url: URL) -> Bool {
+        ScreenshotName.hasDefaultTimestamp(url.deletingPathExtension().lastPathComponent)
+    }
 
     private func directChildren() -> [URL] {
         (try? FileManager.default.contentsOfDirectory(

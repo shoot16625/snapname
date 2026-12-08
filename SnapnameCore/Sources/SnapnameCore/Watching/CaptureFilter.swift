@@ -4,6 +4,8 @@ public enum SkipReason: String, Sendable {
     case missing, hidden, notScreenCapture, recordingDisabled, alreadyProcessed, directory
     /// The file was created before watching started or resumed (e.g. an old screenshot edited and saved).
     case existedBeforeWatching
+    /// The name no longer has the date and time macOS gave it: the user named it by hand (bulk processing only).
+    case renamedByUser
 }
 
 public enum CaptureDecision: Equatable, Sendable {

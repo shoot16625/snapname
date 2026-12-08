@@ -193,6 +193,23 @@ final class WatchPipelineTests: XCTestCase {
         XCTAssertEqual(finished, true)
     }
 
+    /// Files the user renamed by hand keep the screen-capture attribute, but bulk processing leaves them alone.
+    func testUnprocessedCapturesSkipsHandRenamedFiles() async throws {
+        let r = rig(before: [shot, "利用開始日.png", "ISO-27001.png", "ss_ 2026-12-08 17.04.33 (2).png"])
+        _ = await r.pipeline.start()
+        let unprocessed = await r.pipeline.unprocessedCaptures()
+        XCTAssertEqual(Set(unprocessed.map(\.lastPathComponent)), [shot, "ss_ 2026-12-08 17.04.33 (2).png"])
+    }
+
+    func testProcessExistingSkipsHandRenamedFiles() async throws {
+        let r = rig()
+        _ = await r.pipeline.start()
+        let url = screenshot(r.dir, "会員情報.png")
+        let results = EventCollector(await r.pipeline.processExisting([url]))
+        assertSkipped(await results.next(0), .renamedByUser)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
     func testStreamFinishesWhenSourceFinishes() async throws {
         let r = rig()
         let events = EventCollector(await r.pipeline.start())
