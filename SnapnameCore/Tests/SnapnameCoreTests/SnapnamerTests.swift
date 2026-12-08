@@ -43,6 +43,51 @@ final class SnapnamerTests: XCTestCase {
         try FileTagger.markProcessed(src)
         let rec = try await snapnamer(slug: "x-y").process(fileAt: src, appName: nil, capturedAt: date, force: true)
         XCTAssertEqual(rec.renamedURL.lastPathComponent, "2026-12-08_1432_x-y.png")
+        XCTAssertTrue(FileTagger.isProcessed(rec.renamedURL))
+    }
+
+    func testProcessMapsAnalyzerErrorToFileMissingWhenFileVanished() async throws {
+        struct Boom: Error {}
+        let d = TempDirectory(); let src = d.touch("a.png")
+        let analyzer = StubAnalyzer(onAnalyze: { try? FileManager.default.removeItem(at: src) }, error: Boom())
+        let s = Snapnamer(analyzer: analyzer, chain: GeneratorChain(generators: []), options: .init(), timeZone: tokyo)
+        await XCTAssertThrowsErrorAsync(try await s.process(fileAt: src, appName: nil, capturedAt: date)) {
+            XCTAssertEqual($0 as? SnapnameError, .fileMissing)
+        }
+    }
+
+    func testAnalyzerErrorPassesThroughWhenFileStillExists() async throws {
+        struct Boom: Error {}
+        let d = TempDirectory(); let src = d.touch("a.png")
+        let s = Snapnamer(analyzer: StubAnalyzer(error: Boom()), chain: GeneratorChain(generators: []), options: .init(), timeZone: tokyo)
+        await XCTAssertThrowsErrorAsync(try await s.process(fileAt: src, appName: nil, capturedAt: date)) {
+            XCTAssertTrue($0 is Boom)
+        }
+    }
+
+    func testProcessThrowsNoNameWhenNothingFits() async throws {
+        let d = TempDirectory(); let src = d.touch("a.png")
+        let s = Snapnamer(
+            analyzer: StubAnalyzer(analysis: ImageAnalysis(recognizedText: "Invoice total", labels: [])),
+            chain: GeneratorChain(generators: [MockGenerator(name: "mock", result: .success(NameSuggestion(slug: "x-y")))]),
+            options: .init(maxLength: 5), timeZone: tokyo)
+        await XCTAssertThrowsErrorAsync(try await s.process(fileAt: src, appName: nil, capturedAt: date)) {
+            XCTAssertEqual($0 as? SnapnameError, .noName)
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: d.url.path), ["a.png"])
+        XCTAssertFalse(FileTagger.isProcessed(src))
+    }
+
+    func testRenameFailureLeavesSourceUnmarked() async throws {
+        let d = TempDirectory(); let src = d.touch("a.png")
+        let base = "2026-12-08_1432_x-y"
+        d.touch("\(base).png")
+        for n in 2...99 { d.touch("\(base)-\(n).png") }
+        await XCTAssertThrowsErrorAsync(try await snapnamer(slug: "x-y").process(fileAt: src, appName: nil, capturedAt: date)) {
+            XCTAssertEqual($0 as? RenameError, .exhausted)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: src.path))
+        XCTAssertFalse(FileTagger.isProcessed(src))
     }
 
     func testProcessSkipsVanishedFile() async throws {

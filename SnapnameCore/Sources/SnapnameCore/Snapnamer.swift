@@ -40,7 +40,12 @@ public struct Snapnamer: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { throw SnapnameError.fileMissing }
         let date = capturedAt ?? Self.creationDate(of: url) ?? Date()
 
-        var analysis = try await analyzer.analyze(fileAt: url)
+        var analysis: ImageAnalysis
+        do {
+            analysis = try await analyzer.analyze(fileAt: url)
+        } catch where !FileManager.default.fileExists(atPath: url.path) {
+            throw SnapnameError.fileMissing
+        }
         analysis.appName = appName
 
         let (suggestion, used) = await chain.suggest(for: analysis, imageURL: url)
@@ -76,11 +81,15 @@ public struct Snapnamer: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { throw SnapnameError.fileMissing }
         if !force, FileTagger.isProcessed(url) { throw SnapnameError.alreadyProcessed }
 
+        // Mark first: the xattr travels with the rename, so the renamed file is never visible unmarked.
+        try? FileTagger.markProcessed(url)
         let renamed: URL
         do {
             renamed = try SafeRenamer.rename(url, toBaseName: plan.baseName, pathExtension: plan.pathExtension)
-        } catch RenameError.fileMissing {
-            throw SnapnameError.fileMissing
+        } catch {
+            try? FileTagger.clearProcessed(url)
+            if case RenameError.fileMissing = error { throw SnapnameError.fileMissing }
+            throw error
         }
 
         // The name is primary; tag failures never undo the rename.
@@ -88,7 +97,6 @@ public struct Snapnamer: Sendable {
         if writeSpotlightKeywords, !plan.tags.isEmpty {
             try? FileTagger.writeSpotlightKeywords(plan.tags, to: renamed)
         }
-        try? FileTagger.markProcessed(renamed)
 
         return RenameRecord(id: UUID(), originalURL: url, renamedURL: renamed, addedTags: added, date: Date())
     }
