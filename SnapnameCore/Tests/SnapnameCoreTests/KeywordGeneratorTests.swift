@@ -16,10 +16,17 @@ final class KeywordGeneratorTests: XCTestCase {
     }
 
     func testFallbackJapaneseOnlyTextUsesAppNameAndLocalized() async throws {
-        let s = try await KeywordGenerator().suggest(for: .init(recognizedText: "請求書の確認画面", labels: [], appName: "Safari"), imageURL: img)
-        XCTAssertEqual(s.slug, "safari")
+        let s = try await KeywordGenerator().suggest(for: .init(recognizedText: "請求書の確認画面", labels: [], appName: "Slack"), imageURL: img)
+        XCTAssertEqual(s.slug, "slack")
         XCTAssertTrue(s.keywords.contains("請求書"))
         XCTAssertNotNil(s.slugLocalized)
+    }
+
+    /// A browser shows someone else's content; its name says nothing about the screen.
+    func testFallbackNeverUsesBrowserName() async throws {
+        let s = try await KeywordGenerator().suggest(for: .init(recognizedText: "請求書の確認画面", labels: [], appName: "Google Chrome"), imageURL: img)
+        XCTAssertEqual(s.slug, "screenshot")
+        XCTAssertFalse(s.keywords.contains { $0.localizedCaseInsensitiveContains("chrome") }, "\(s.keywords)")
     }
 
     func testFallbackLastResortIsScreenshot() async throws {

@@ -14,12 +14,14 @@ public struct KeywordGenerator: NameGenerator {
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
         let text = analysis.recognizedText
+        // A browser's name says nothing about the page it shows.
+        let appName = analysis.appName.flatMap { Prompt.isWebBrowser($0) ? nil : $0 }
         let words = Self.frequentEnglishWords(in: text, limit: 4)
 
         var candidates: [String] = []
         if !words.isEmpty { candidates.append(words.joined(separator: "-")) }
         if !analysis.labels.isEmpty { candidates.append(analysis.labels.prefix(2).joined(separator: "-")) }
-        if let appName = analysis.appName { candidates.append(appName) }
+        if let appName { candidates.append(appName) }
         candidates.append("screenshot")
 
         // 英字の語があればそれを使い、無ければ labels → appName → screenshot の順
@@ -33,7 +35,7 @@ public struct KeywordGenerator: NameGenerator {
         var keywords = nouns
         keywords += slug.split(separator: "-").map(String.init)
         keywords += analysis.labels.prefix(2)
-        if let appName = analysis.appName { keywords.append(appName) }
+        if let appName { keywords.append(appName) }
         var seen = Set<String>()
         keywords = keywords.filter { seen.insert($0).inserted }
 
