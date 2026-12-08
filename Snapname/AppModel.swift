@@ -221,7 +221,7 @@ final class AppModel {
     }
 
     private static func snapnamer(for settings: SnapnameSettings) -> Snapnamer {
-        Snapnamer(chain: .make(settings.provider), options: settings.naming)
+        Snapnamer(chain: .make(settings.provider, language: settings.naming.language), options: settings.naming)
     }
 
     private static func exists(_ url: URL) -> Bool {

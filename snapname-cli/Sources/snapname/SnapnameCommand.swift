@@ -87,7 +87,7 @@ struct CommonOptions: ParsableArguments {
     func makeSnapnamer() -> Snapnamer {
         let settings = resolve(base: Self.loadSharedSettings())
         if let warning = remoteWarning(for: settings) { printError(warning) }
-        return Snapnamer(chain: .make(settings.provider), options: settings.naming)
+        return Snapnamer(chain: .make(settings.provider, language: settings.naming.language), options: settings.naming)
     }
 }
 

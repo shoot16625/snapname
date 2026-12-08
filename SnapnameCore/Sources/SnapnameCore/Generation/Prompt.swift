@@ -1,17 +1,49 @@
 import Foundation
 
 enum Prompt {
-    static let instructions = """
+    /// The system instructions. The keyword fields asked for depend on the language setting:
+    /// A (english) one English list, B (localized) one mixed list, C (bilingual) separate English and Japanese lists.
+    static func instructions(for language: NameLanguage) -> String {
+        """
         You name screenshots from what the screen shows. Reply with:
         - slug: a short English name for the content on screen, 2 to 6 lowercase words joined by hyphens (kebab-case).
         - slugLocalized: a short name in the main language of the screen (may be the same as slug if it is English).
-        - keywords: 3 to 8 search keywords, mixing Japanese and English.
+        \(keywordInstructions(for: language))
         Describe the content: the site or service name, the document title and the headings visible on screen.
         The frontmost app is only a hint; prefer the site or service name shown on screen over the app showing it.
         Never put a web browser's name (such as Chrome, Safari, Firefox or Edge) in slug or keywords,
         unless the screen itself is about the browser.
         Never include dates or the word "screenshot".
         """
+    }
+
+    private static func keywordInstructions(for language: NameLanguage) -> String {
+        switch language {
+        case .english:
+            "- keywords: 3 to 8 search keywords in English only."
+        case .localized:
+            "- keywords: 3 to 8 search keywords, mixing Japanese and English."
+        case .bilingual:
+            """
+            - keywordsEnglish: 2 to 4 search keywords in English.
+            - keywordsJapanese: 2 to 4 search keywords in Japanese, even when the screen is in English (translate them).
+            """
+        }
+    }
+
+    /// Language C's keywords: English and Japanese taken in turn (so both survive the tag limit),
+    /// trimmed, empty ones dropped, duplicates dropped ignoring case.
+    static func mergeKeywords(english: [String], japanese: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for i in 0..<max(english.count, japanese.count) {
+            for list in [english, japanese] where i < list.count {
+                let keyword = list[i].trimmingCharacters(in: .whitespacesAndNewlines)
+                if !keyword.isEmpty, seen.insert(keyword.lowercased()).inserted { result.append(keyword) }
+            }
+        }
+        return result
+    }
 
     static func input(for analysis: ImageAnalysis) -> String {
         var parts: [String] = []

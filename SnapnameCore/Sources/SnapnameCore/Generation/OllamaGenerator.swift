@@ -11,12 +11,17 @@ public struct OllamaGenerator: NameGenerator {
     private let baseURL: URL
     private let model: String
     private let sendImage: Bool
+    private let language: NameLanguage
     private let session: URLSession
 
-    public init(baseURL: URL = URL(string: "http://localhost:11434")!, model: String, sendImage: Bool = false, session: URLSession = .shared) {
+    public init(
+        baseURL: URL = URL(string: "http://localhost:11434")!, model: String, sendImage: Bool = false,
+        language: NameLanguage = .bilingual, session: URLSession = .shared
+    ) {
         self.baseURL = baseURL
         self.model = model
         self.sendImage = sendImage
+        self.language = language
         self.session = session
     }
 
@@ -26,26 +31,40 @@ public struct OllamaGenerator: NameGenerator {
         return !["localhost", "127.0.0.1", "::1"].contains(host)
     }
 
-    static var format: [String: Any] { [
-        "type": "object",
-        "properties": [
-            "slug": ["type": "string"],
-            "slugLocalized": ["type": "string"],
-            "keywords": ["type": "array", "items": ["type": "string"]],
-        ],
-        "required": ["slug", "slugLocalized", "keywords"],
-    ] }
+    /// The JSON shape asked for. Language C asks for English and Japanese keywords separately.
+    static func format(for language: NameLanguage) -> [String: Any] {
+        let keywordFields = language == .bilingual ? ["keywordsEnglish", "keywordsJapanese"] : ["keywords"]
+        var properties: [String: Any] = ["slug": ["type": "string"], "slugLocalized": ["type": "string"]]
+        for field in keywordFields { properties[field] = ["type": "array", "items": ["type": "string"]] }
+        return ["type": "object", "properties": properties, "required": ["slug", "slugLocalized"] + keywordFields]
+    }
 
     private struct Reply: Decodable { var response: String }
+
+    /// Language C's reply. A missing keyword list counts as empty, so an empty Japanese list never fails.
+    private struct BilingualReply: Decodable {
+        var slug: String
+        var slugLocalized: String?
+        var keywordsEnglish: [String]?
+        var keywordsJapanese: [String]?
+    }
+
+    static func decodeSuggestion(_ json: Data, language: NameLanguage) -> NameSuggestion? {
+        guard language == .bilingual else { return try? JSONDecoder().decode(NameSuggestion.self, from: json) }
+        guard let r = try? JSONDecoder().decode(BilingualReply.self, from: json) else { return nil }
+        return NameSuggestion(
+            slug: r.slug, slugLocalized: r.slugLocalized,
+            keywords: Prompt.mergeKeywords(english: r.keywordsEnglish ?? [], japanese: r.keywordsJapanese ?? []))
+    }
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
         var body: [String: Any] = [
             "model": model,
-            "system": Prompt.instructions,
+            "system": Prompt.instructions(for: language),
             "prompt": Prompt.input(for: analysis),
             "stream": false,
             "think": false,
-            "format": Self.format,
+            "format": Self.format(for: language),
         ]
         if sendImage, Self.isImage(imageURL), let data = try? Data(contentsOf: imageURL) {
             body["images"] = [data.base64EncodedString()]
@@ -59,7 +78,7 @@ public struct OllamaGenerator: NameGenerator {
         let status = (response as? HTTPURLResponse)?.statusCode ?? -1
         guard status == 200 else { throw OllamaError.badResponse(status) }
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data),
-              let suggestion = try? JSONDecoder().decode(NameSuggestion.self, from: Data(reply.response.utf8))
+              let suggestion = Self.decodeSuggestion(Data(reply.response.utf8), language: language)
         else { throw OllamaError.invalidJSON }
         return suggestion
     }

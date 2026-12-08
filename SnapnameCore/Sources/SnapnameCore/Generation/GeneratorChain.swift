@@ -70,16 +70,18 @@ public struct ProviderSettings: Codable, Sendable, Equatable {
 extension GeneratorChain {
     static let maxTimeoutSeconds: Double = 120
 
-    public static func make(_ s: ProviderSettings) -> GeneratorChain {
+    /// `language` decides which keywords the model is asked for (language C asks for English and Japanese separately).
+    public static func make(_ s: ProviderSettings, language: NameLanguage) -> GeneratorChain {
         // Duration.seconds traps on NaN/infinity; fall back to the default for unusable values.
         let timeoutSeconds = s.timeoutSeconds.isFinite && s.timeoutSeconds > 0
             ? min(s.timeoutSeconds, maxTimeoutSeconds) : ProviderSettings().timeoutSeconds
         let generators: [any NameGenerator]
         switch s.provider {
         case .ollama:
-            generators = [OllamaGenerator(baseURL: s.ollamaURL, model: s.ollamaModel, sendImage: s.ollamaSendImage)]
+            generators = [OllamaGenerator(
+                baseURL: s.ollamaURL, model: s.ollamaModel, sendImage: s.ollamaSendImage, language: language)]
         case .apple:
-            generators = FoundationModelsGenerator.isAvailable ? [FoundationModelsGenerator()] : []
+            generators = FoundationModelsGenerator.isAvailable ? [FoundationModelsGenerator(language: language)] : []
         case .keywords:
             generators = []
         }

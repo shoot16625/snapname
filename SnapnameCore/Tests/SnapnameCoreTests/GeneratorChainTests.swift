@@ -46,16 +46,16 @@ final class GeneratorChainTests: XCTestCase {
 
     func testMakeSurvivesNonPositiveOrNonFiniteTimeout() async {
         for bad in [Double.nan, -1, 0, .infinity] {
-            let chain = GeneratorChain.make(.init(provider: .keywords, timeoutSeconds: bad))
+            let chain = GeneratorChain.make(.init(provider: .keywords, timeoutSeconds: bad), language: .bilingual)
             let (s, used) = await chain.suggest(for: a, imageURL: img)
             XCTAssertFalse(s.slug.isEmpty, "\(bad)"); XCTAssertEqual(used, "keywords")
         }
     }
 
-    func testMakeKeywordsProviderHasNoGenerators() { XCTAssertTrue(GeneratorChain.make(.init(provider: .keywords)).generators.isEmpty) }
+    func testMakeKeywordsProviderHasNoGenerators() { XCTAssertTrue(GeneratorChain.make(.init(provider: .keywords), language: .bilingual).generators.isEmpty) }
 
     func testMakeOllamaProvider() {
-        let c = GeneratorChain.make(.init(provider: .ollama))
+        let c = GeneratorChain.make(.init(provider: .ollama), language: .bilingual)
         XCTAssertEqual(c.generators.map(\.name), ["ollama"])
     }
 
@@ -74,7 +74,7 @@ final class GeneratorChainTests: XCTestCase {
 
     func testHugeTimeoutIsCapped() async {
         var s = ProviderSettings(provider: .keywords); s.timeoutSeconds = 1e30
-        let (n, used) = await GeneratorChain.make(s).suggest(for: a, imageURL: img)
+        let (n, used) = await GeneratorChain.make(s, language: .bilingual).suggest(for: a, imageURL: img)
         XCTAssertFalse(n.slug.isEmpty); XCTAssertEqual(used, "keywords")
     }
 }

@@ -15,7 +15,7 @@ final class OllamaGeneratorTests: XCTestCase {
 
     func testOllamaSendsPromptWithoutImageByDefault() async throws {
         StubURLProtocol.respond(json: okJSON)
-        let s = try await OllamaGenerator(model: "m", session: .stubbed).suggest(for: analysis, imageURL: pngURL)
+        let s = try await OllamaGenerator(model: "m", language: .localized, session: .stubbed).suggest(for: analysis, imageURL: pngURL)
         XCTAssertEqual(s.slug, "deploy-error")
         XCTAssertEqual(s.slugLocalized, "デプロイ")
         let body = try XCTUnwrap(StubURLProtocol.lastJSONBody)
@@ -26,6 +26,49 @@ final class OllamaGeneratorTests: XCTestCase {
         XCTAssertEqual(StubURLProtocol.lastRequest?.httpMethod, "POST")
         let format = try XCTUnwrap(body["format"] as? [String: Any])
         XCTAssertEqual(Set(try XCTUnwrap(format["required"] as? [String])), ["slug", "slugLocalized", "keywords"])
+    }
+
+    // MARK: Language C: English and Japanese keywords asked for separately
+
+    func testBilingualAsksForTwoKeywordLists() async throws {
+        StubURLProtocol.respond(json: bilingualJSON(english: #"["deploy","error"]"#, japanese: #"["デプロイ"]"#))
+        _ = try await OllamaGenerator(model: "m", language: .bilingual, session: .stubbed).suggest(for: analysis, imageURL: pngURL)
+        let body = try XCTUnwrap(StubURLProtocol.lastJSONBody)
+        let format = try XCTUnwrap(body["format"] as? [String: Any])
+        XCTAssertEqual(Set(try XCTUnwrap(format["required"] as? [String])), ["slug", "slugLocalized", "keywordsEnglish", "keywordsJapanese"])
+        XCTAssertEqual(body["system"] as? String, Prompt.instructions(for: .bilingual))
+    }
+
+    func testBilingualMergesBothKeywordLists() async throws {
+        StubURLProtocol.respond(json: bilingualJSON(english: #"["deploy","error","Slack"]"#, japanese: #"["デプロイ","エラー","slack"]"#))
+        let s = try await OllamaGenerator(model: "m", language: .bilingual, session: .stubbed).suggest(for: analysis, imageURL: pngURL)
+        XCTAssertEqual(s.slug, "deploy-error")
+        XCTAssertEqual(s.keywords, ["deploy", "デプロイ", "error", "エラー", "Slack"])
+    }
+
+    func testBilingualKeepsEnglishWhenJapaneseIsEmptyOrMissing() async throws {
+        StubURLProtocol.respond(json: bilingualJSON(english: #"["deploy","error"]"#, japanese: "[]"))
+        var s = try await OllamaGenerator(model: "m", language: .bilingual, session: .stubbed).suggest(for: analysis, imageURL: pngURL)
+        XCTAssertEqual(s.keywords, ["deploy", "error"])
+        StubURLProtocol.respond(json: #"{"response":"{\"slug\":\"deploy-error\",\"slugLocalized\":\"デプロイ\",\"keywordsEnglish\":[\"deploy\"]}"}"#)
+        s = try await OllamaGenerator(model: "m", language: .bilingual, session: .stubbed).suggest(for: analysis, imageURL: pngURL)
+        XCTAssertEqual(s.keywords, ["deploy"])
+    }
+
+    func testEnglishOnlyAsksForOneKeywordList() async throws {
+        StubURLProtocol.respond(json: okJSON)
+        let s = try await OllamaGenerator(model: "m", language: .english, session: .stubbed).suggest(for: analysis, imageURL: pngURL)
+        XCTAssertEqual(s.keywords, ["deploy"])
+        let body = try XCTUnwrap(StubURLProtocol.lastJSONBody)
+        let format = try XCTUnwrap(body["format"] as? [String: Any])
+        XCTAssertEqual(Set(try XCTUnwrap(format["required"] as? [String])), ["slug", "slugLocalized", "keywords"])
+        XCTAssertEqual(body["system"] as? String, Prompt.instructions(for: .english))
+    }
+
+    private func bilingualJSON(english: String, japanese: String) -> String {
+        let inner = #"{"slug":"deploy-error","slugLocalized":"デプロイ","keywordsEnglish":\#(english),"keywordsJapanese":\#(japanese)}"#
+        let escaped = inner.replacingOccurrences(of: "\"", with: "\\\"")
+        return #"{"response":"\#(escaped)"}"#
     }
 
     func testOllamaSendsImageWhenEnabled() async throws {
