@@ -10,6 +10,8 @@ enum Prompt {
         (the specific product, service, site, app or tool shown, spelled as on screen),
         then the specific topic (a title, heading, repository, project or task on screen).
         The first lines of text are usually the window, site or app title.
+        When a Main heading is given, it is the largest text on screen: take the topic from it,
+        not from smaller text such as a sidebar, menu or tab list.
         - slugLocalized: a short name in the main language of the screen (may be the same as slug if it is English).
         \(keywordInstructions(for: language))
         Rules:
@@ -91,6 +93,9 @@ enum Prompt {
         }
         let labels = usefulLabels(analysis.labels)
         if !labels.isEmpty { parts.append("Labels: \(labels.joined(separator: ", "))") }
+        if let heading = ScreenHeading.find(in: analysis.textLines) {
+            parts.append("Main heading: \(heading.prefix(150))")
+        }
         let text = String(analysis.recognizedText.prefix(2000))
         parts.append(text.isEmpty ? "Text on screen: (none recognized)" : "Text on screen:\n\(text)")
         return parts.joined(separator: "\n")

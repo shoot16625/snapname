@@ -21,11 +21,14 @@ public struct VisionAnalyzer: ImageAnalyzer {
     public func analyze(fileAt url: URL) async throws -> ImageAnalysis {
         var lines: [String] = []
         var seenLines = Set<String>()
+        var textLines: [TextLine]?
         var scores: [String: Float] = [:]
         var firstSeen: [String: Int] = [:]
 
         func read(_ result: Recognition) {
-            for line in result.lines where seenLines.insert(line).inserted {
+            // Positions only make sense within one picture: a movie keeps its first frame's.
+            if textLines == nil { textLines = result.lines }
+            for line in result.lines.map(\.text) where seenLines.insert(line).inserted {
                 lines.append(line)
             }
             for (label, confidence) in result.labels {
@@ -56,7 +59,8 @@ public struct VisionAnalyzer: ImageAnalyzer {
             .prefix(maxLabels)
             .map(\.key)
         let text = String(lines.joined(separator: "\n").prefix(maxTextLength))
-        return ImageAnalysis(recognizedText: text, labels: labels, appName: nil, isScreenRecording: isMovie)
+        return ImageAnalysis(
+            recognizedText: text, labels: labels, appName: nil, isScreenRecording: isMovie, textLines: textLines ?? [])
     }
 
     private enum Input: Sendable {
@@ -64,7 +68,7 @@ public struct VisionAnalyzer: ImageAnalyzer {
         case image(CGImage)
     }
 
-    private typealias Recognition = (lines: [String], labels: [(String, Float)])
+    private typealias Recognition = (lines: [TextLine], labels: [(String, Float)])
 
     private func recognize(_ input: Input) async throws -> Recognition {
         // 日本語を先にすると英語の読み間違いが増え、英語を先にすると日本語が落ちる。
@@ -74,12 +78,14 @@ public struct VisionAnalyzer: ImageAnalyzer {
         async let classifications = classify(input)
 
         let primary = try await japaneseFirst
-        let lines: [String]
+        let merged: [TextMerge.Line]
         if primary.contains(where: { $0.text.unicodeScalars.contains { $0.isASCII && $0.properties.isAlphabetic } }) {
-            lines = TextMerge.merge(japaneseFirst: primary, englishFirst: try await englishFirst).map(\.text)
+            merged = TextMerge.merge(japaneseFirst: primary, englishFirst: try await englishFirst)
         } else {
-            lines = TextMerge.merge(japaneseFirst: primary, englishFirst: []).map(\.text)
+            merged = TextMerge.merge(japaneseFirst: primary, englishFirst: [])
         }
+        // Vision's boxes have their origin at the bottom left.
+        let lines = merged.map { TextLine(text: $0.text, height: $0.box.height, top: 1 - $0.box.maxY) }
         let labels = try await classifications
             .filter { $0.confidence >= minLabelConfidence }
             .map { ($0.identifier, $0.confidence) }

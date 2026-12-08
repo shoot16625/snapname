@@ -47,13 +47,15 @@ public struct FoundationModelsGenerator: NameGenerator {
         guard Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         let session = LanguageModelSession(instructions: Prompt.instructions(for: language))
         let input = Prompt.input(for: analysis)
+        // Greedy decoding: the same screen gets the same name.
+        let options = GenerationOptions(samplingMode: .greedy)
         if language == .bilingual {
-            let g = try await session.respond(to: input, generating: GeneratedBilingualName.self).content
+            let g = try await session.respond(to: input, generating: GeneratedBilingualName.self, options: options).content
             return NameSuggestion(
                 slug: g.slug, slugLocalized: g.slugLocalized,
                 keywords: Prompt.mergeKeywords(english: g.keywordsEnglish, japanese: g.keywordsJapanese))
         }
-        let g = try await session.respond(to: input, generating: GeneratedName.self).content
+        let g = try await session.respond(to: input, generating: GeneratedName.self, options: options).content
         return NameSuggestion(slug: g.slug, slugLocalized: g.slugLocalized, keywords: g.keywords)
     }
 }

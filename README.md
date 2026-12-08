@@ -45,6 +45,6 @@ snapname suggest [--json] <file>               # print the new name without rena
 snapname rename [--force] [--dry-run] <file>...  # rename and tag each file
 ```
 
-Shared options: `--provider apple|ollama|keywords` (default `apple`), `--lang english|localized|bilingual` (default `bilingual`), `--ollama-url`, `--model`, `--send-image` (send the image to Ollama; off by default), `--no-timestamp`, `--max-length <n>` (default 60), `--timeout <seconds>` (default 4).
+Shared options: `--provider apple|ollama|keywords` (default `apple`), `--lang english|localized|bilingual` (default `bilingual`), `--ollama-url`, `--model`, `--send-image` (send the image to Ollama; off by default), `--no-timestamp`, `--max-length <n>` (default 60), `--timeout <seconds>` (default 4), `--debug` (print the prompt, each generator's answer and whether it was used to stderr; the app does the same when launched with `SNAPNAME_DEBUG=1`).
 
 `rename` prints `old -> new` per file, reports failures on stderr and exits 1 if any file failed.

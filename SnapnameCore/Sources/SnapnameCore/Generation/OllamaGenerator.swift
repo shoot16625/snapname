@@ -75,6 +75,8 @@ public struct OllamaGenerator: NameGenerator {
             "prompt": Prompt.input(for: analysis),
             "stream": false,
             "think": false,
+            // Greedy decoding: the same screen gets the same name.
+            "options": ["temperature": 0],
             "format": Self.format(for: language),
         ]
         if let image { body["images"] = [image.base64EncodedString()] }

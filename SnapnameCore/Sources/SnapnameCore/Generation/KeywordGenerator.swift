@@ -19,12 +19,16 @@ public struct KeywordGenerator: NameGenerator {
         let words = Self.frequentEnglishWords(in: text, limit: 4)
 
         var candidates: [String] = []
+        // The screen's main heading says what it is better than the most frequent words.
+        if let heading = ScreenHeading.find(in: analysis.textLines) {
+            candidates.append(Slug.ascii(heading).split(separator: "-").prefix(5).joined(separator: "-"))
+        }
         if !words.isEmpty { candidates.append(words.joined(separator: "-")) }
         if !analysis.labels.isEmpty { candidates.append(analysis.labels.prefix(2).joined(separator: "-")) }
         if let appName { candidates.append(appName) }
         candidates.append("screenshot")
 
-        // 英字の語があればそれを使い、無ければ labels → appName → screenshot の順
+        // 見出し → 英字の語 → labels → appName → screenshot の順
         var slug = "screenshot"
         for candidate in candidates {
             let s = Slug.ascii(candidate)

@@ -1,0 +1,30 @@
+/// Checks on a model's slug after it is generated: the instructions alone do not stop it from naming a sidebar item
+/// or adding words that describe the file rather than what it shows.
+public enum NameCheck {
+    /// Words that say what the file is, not what it shows.
+    static let filler: Set<String> = ["screenshot", "screenshots", "screen", "recording", "quicktime", "snapshot"]
+
+    private static let stopWords: Set<String> = ["the", "and", "for", "with", "from", "your", "you", "our", "this", "that"]
+
+    /// The slug without filler words; the slug unchanged if nothing else would be left.
+    public static func dropFiller(_ slug: String) -> String {
+        let kept = slug.split(separator: "-").filter { !filler.contains(String($0)) }
+        return kept.isEmpty ? slug : kept.joined(separator: "-")
+    }
+
+    /// Whether the slug is about the screen's main heading: it shares a word with it.
+    /// True when there is no heading, or the heading has no English words to compare with.
+    public static func isSpecific(_ slug: String, heading: String?) -> Bool {
+        guard let heading else { return true }
+        let headingWords = Set(words(Slug.ascii(heading)))
+        guard !headingWords.isEmpty else { return true }
+        return !headingWords.isDisjoint(with: words(slug))
+    }
+
+    /// Words of 3 letters or more, without stop words, singular ("reports" → "report").
+    private static func words(_ slug: String) -> [String] {
+        slug.split(separator: "-").map(String.init)
+            .filter { $0.count >= 3 && !stopWords.contains($0) }
+            .map { $0.count > 3 && $0.hasSuffix("s") ? String($0.dropLast()) : $0 }
+    }
+}

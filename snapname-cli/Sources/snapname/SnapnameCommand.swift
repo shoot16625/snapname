@@ -30,6 +30,9 @@ struct CommonOptions: ParsableArguments {
     @Option(help: "Seconds to wait for the generator before falling back to keywords.")
     var timeout: Double?
 
+    @Flag(help: "Print the prompt, each generator's answer and why it was used or rejected (on stderr).")
+    var debug = false
+
     private static func parseHTTPURL(_ string: String) -> URL? {
         guard let url = URL(string: string),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
@@ -87,6 +90,8 @@ struct CommonOptions: ParsableArguments {
     func makeSnapnamer() -> Snapnamer {
         let settings = resolve(base: Self.loadSharedSettings())
         if let warning = remoteWarning(for: settings) { printError(warning) }
+        // GeneratorChain traces to stderr when this is set.
+        if debug { setenv("SNAPNAME_DEBUG", "1", 1) }
         return Snapnamer(chain: .make(settings.provider, language: settings.naming.language), options: settings.naming)
     }
 }

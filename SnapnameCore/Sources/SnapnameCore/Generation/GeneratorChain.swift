@@ -1,33 +1,65 @@
 import Foundation
 
 public struct GeneratorChain: Sendable {
+    public typealias Trace = @Sendable (String) -> Void
+
     public let generators: [any NameGenerator]
     private let fallback: KeywordGenerator
     private let timeout: Duration
+    private let trace: Trace?
 
-    public init(generators: [any NameGenerator], fallback: KeywordGenerator = .init(), timeout: Duration = .seconds(4)) {
+    /// `trace` receives the prompt, each answer and whether it was used. Without one, it goes to stderr
+    /// when the environment variable `SNAPNAME_DEBUG` is set.
+    public init(
+        generators: [any NameGenerator], fallback: KeywordGenerator = .init(), timeout: Duration = .seconds(4),
+        trace: Trace? = nil
+    ) {
         self.generators = generators
         self.fallback = fallback
         self.timeout = timeout
+        self.trace = trace ?? (ProcessInfo.processInfo.environment["SNAPNAME_DEBUG"] != nil ? Self.traceToStandardError : nil)
+    }
+
+    @Sendable static func traceToStandardError(_ line: String) {
+        FileHandle.standardError.write(Data(("[snapname] " + line + "\n").utf8))
     }
 
     /// `generators` を順に試す。時間切れは全体で 1 回。どれも使えなければ fallback。
+    /// A generator's slug that is not about the screen's main heading is rejected like a failure.
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async -> (NameSuggestion, usedGenerator: String) {
+        trace?("prompt:\n" + Prompt.input(for: analysis))
         if let found = await raceWithTimeout(analysis, imageURL) { return found }
         let s = (try? await fallback.suggest(for: analysis, imageURL: imageURL)) ?? NameSuggestion(slug: "")
-        return (Self.normalized(s), fallback.name)
+        let n = Self.normalized(s)
+        trace?("\(fallback.name): \(n.slug) (used)")
+        return (n, fallback.name)
     }
 
     private func raceWithTimeout(_ analysis: ImageAnalysis, _ imageURL: URL) async -> (NameSuggestion, usedGenerator: String)? {
         guard !generators.isEmpty else { return nil }
-        let generators = generators, timeout = timeout
+        let generators = generators, timeout = timeout, trace = trace
+        let heading = ScreenHeading.find(in: analysis.textLines)
         return await withTaskGroup(of: (NameSuggestion, String)?.self) { group in
             group.addTask {
                 for g in generators {
                     if Task.isCancelled { return nil }
-                    guard let s = try? await g.suggest(for: analysis, imageURL: imageURL) else { continue }
-                    let n = Self.normalized(s)
-                    if !n.slug.isEmpty { return (n, g.name) }
+                    let s: NameSuggestion
+                    do { s = try await g.suggest(for: analysis, imageURL: imageURL) } catch {
+                        trace?("\(g.name): failed (\(error))")
+                        continue
+                    }
+                    var n = Self.normalized(s)
+                    n.slug = NameCheck.dropFiller(n.slug)
+                    guard !n.slug.isEmpty else {
+                        trace?("\(g.name): \(s.slug) rejected (empty slug)")
+                        continue
+                    }
+                    guard NameCheck.isSpecific(n.slug, heading: heading) else {
+                        trace?("\(g.name): \(n.slug) rejected (shares no word with the main heading)")
+                        continue
+                    }
+                    trace?("\(g.name): \(n.slug) (used) keywords: \(n.keywords.joined(separator: ", "))")
+                    return (n, g.name)
                 }
                 return nil
             }
@@ -36,6 +68,7 @@ public struct GeneratorChain: Sendable {
                 return nil
             }
             let first = await group.next() ?? nil
+            if first == nil { trace?("no generator answer was used (failed, rejected or timed out)") }
             group.cancelAll()
             return first
         }
