@@ -1,0 +1,50 @@
+import XCTest
+@testable import SnapnameCore
+
+final class SafeRenamerTests: XCTestCase {
+    func testRenameMovesFile() throws {
+        let d = TempDirectory(); let src = d.touch("スクリーンショット 1.png")
+        let out = try SafeRenamer.rename(src, toBaseName: "a-b", pathExtension: "png")
+        XCTAssertEqual(out.lastPathComponent, "a-b.png")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: src.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: out.path))
+    }
+
+    func testRenameNeverOverwritesExisting() throws {
+        let d = TempDirectory()
+        let existing = d.touch("a-b.png", contents: Data("keep".utf8)); _ = d.touch("a-b-2.png")
+        let out = try SafeRenamer.rename(d.touch("src.png"), toBaseName: "a-b", pathExtension: "png")
+        XCTAssertEqual(out.lastPathComponent, "a-b-3.png")
+        XCTAssertEqual(try Data(contentsOf: existing), Data("keep".utf8))
+    }
+
+    func testRenameMissingSourceThrows() {
+        let d = TempDirectory()
+        XCTAssertThrowsError(try SafeRenamer.rename(d.url.appendingPathComponent("nope.png"), toBaseName: "x", pathExtension: "png")) {
+            XCTAssertEqual($0 as? RenameError, .fileMissing)
+        }
+    }
+
+    func testRenameToSameNameIsNoop() throws {
+        let d = TempDirectory(); let src = d.touch("x.png")
+        XCTAssertEqual(try SafeRenamer.rename(src, toBaseName: "x", pathExtension: "png"), src)
+    }
+
+    func testEmptyExtensionHasNoDot() throws {
+        let d = TempDirectory()
+        let out = try SafeRenamer.rename(d.touch("src"), toBaseName: "a", pathExtension: "")
+        XCTAssertEqual(out.lastPathComponent, "a")
+    }
+
+    func testExhaustedLeavesSourceAndExistingUntouched() throws {
+        let d = TempDirectory()
+        d.touch("a.png", contents: Data("keep".utf8))
+        for n in 2...99 { d.touch("a-\(n).png", contents: Data("keep".utf8)) }
+        let src = d.touch("src.png", contents: Data("src".utf8))
+        XCTAssertThrowsError(try SafeRenamer.rename(src, toBaseName: "a", pathExtension: "png")) {
+            XCTAssertEqual($0 as? RenameError, .exhausted)
+        }
+        XCTAssertEqual(try Data(contentsOf: src), Data("src".utf8))
+        XCTAssertEqual(try Data(contentsOf: d.url.appendingPathComponent("a-99.png")), Data("keep".utf8))
+    }
+}

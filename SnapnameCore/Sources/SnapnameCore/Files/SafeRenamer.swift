@@ -1,0 +1,38 @@
+import Darwin
+import Foundation
+
+public enum RenameError: Error, Equatable {
+    case fileMissing
+    case exhausted
+    case system(Int32)
+}
+
+public enum SafeRenamer {
+    /// Renames `source` within its own folder to `{base}.{ext}`, never replacing an existing file.
+    /// On a name collision it tries `{base}-2.{ext}` ... `{base}-99.{ext}`.
+    /// The check and the rename are one atomic step (`renamex_np` with `RENAME_EXCL`).
+    @discardableResult
+    public static func rename(_ source: URL, toBaseName base: String, pathExtension: String) throws -> URL {
+        let folder = source.deletingLastPathComponent()
+        let suffix = pathExtension.isEmpty ? "" : ".\(pathExtension)"
+
+        for n in 1...99 {
+            let name = n == 1 ? "\(base)\(suffix)" : "\(base)-\(n)\(suffix)"
+            if name == source.lastPathComponent { return source }
+            let destination = folder.appendingPathComponent(name)
+
+            let result = source.withUnsafeFileSystemRepresentation { src in
+                destination.withUnsafeFileSystemRepresentation { dst in
+                    renamex_np(src!, dst!, UInt32(RENAME_EXCL))
+                }
+            }
+            if result == 0 { return destination }
+            switch errno {
+            case EEXIST: continue
+            case ENOENT: throw RenameError.fileMissing
+            case let code: throw RenameError.system(code)
+            }
+        }
+        throw RenameError.exhausted
+    }
+}
