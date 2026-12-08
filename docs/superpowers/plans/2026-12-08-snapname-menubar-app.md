@@ -13,7 +13,8 @@
 **この計画の範囲:** アプリと、それが頼る中心部分の直し、CLI が共有の設定を読むところまで。署名（Team `X575868CD4`）・App Store 版と直接配布版の出し分け・公証・Sparkle・install.sh・Homebrew・ADR は Plan 3。
 
 **この計画で決めたこと（設計書と違う点）:**
-- App Group の ID は `X575868CD4.party.yoriai.snapname`（Team ID を前に付ける形）にする。設計書の `group.party.yoriai.snapname` は macOS では provisioning profile が要り、profile を埋め込めない CLI からは読めないため。App Group の権限（entitlement）と実際の共有の確認は、正しい署名ができる Plan 3 で入れる。この Mac には Team `X575868CD4` の証明書がないので、Plan 2 のビルドはその場の署名（`CODE_SIGN_IDENTITY = -`）にする
+- Team ID と App Group の ID はリポジトリに書かず、環境変数 `SNAPNAME_TEAM_ID` と `SNAPNAME_APP_GROUP_ID` で入れる（OSS なので、fork した人が自分の値でビルドできるように）。`Config/Local.xcconfig`（git に入れない）に書いてもよい。どちらもなければ、署名はその場の署名（`CODE_SIGN_IDENTITY = -`）、App Group なしでビルドでき、設定はアプリの中だけに置く。設計書の「Team ID は `Config/Base.xcconfig` にコミットしてよい」はこれで置き換える
+- 配布用の App Group の ID は Team ID を前に付ける形（例 `<TEAM_ID>.party.yoriai.snapname`）を勧める。`group.` で始まる形は macOS では provisioning profile が要り、profile を埋め込めない CLI からは読めないため。App Group の権限（entitlement）と実際の共有の確認は、正しい署名ができる Plan 3 で入れる。この Mac には Team `X575868CD4` の証明書がないので、Plan 2 のビルドは環境変数なし（その場の署名）で確かめる
 - 設定の共有は UserDefaults ではなく、App Group のフォルダに置く `settings.json` にする（CLI がファイルとして読めるようにするため）。App Group のフォルダが使えないとき、アプリは自分の Application Support に置き、CLI は既定値を使う
 - 同じ Mac で App Store 版と直接配布版が両方動いているかは、App Group の印ではなく `NSRunningApplication` でもう一方の bundle ID を探して判定する（App Group なしでもサンドボックスの中で動くため）
 - 「元に戻す」をしたファイルには処理済みの印を残す（印を外すと、監視が元の名前のファイルをまた処理してしまうため）
@@ -29,8 +30,8 @@
 - bundle ID は `party.yoriai.snapname`。もう一方の版の bundle ID は `party.yoriai.snapname.direct`（Info.plist の `SnapnameOtherEditionBundleID` に xcconfig から入れる）
 - アプリのサンドボックスの権限: `com.apple.security.app-sandbox`、`com.apple.security.files.user-selected.read-write`、`com.apple.security.files.bookmarks.app-scope`、`com.apple.security.network.client`
 - メニューバーだけに出す（`LSUIElement = YES`）。履歴は 20 件
-- `.xcodeproj` はコミットしない。`DEVELOPMENT_TEAM = X575868CD4` は `Config/Base.xcconfig` にコミットしてよい
-- 証明書・鍵はコミットしない
+- `.xcodeproj` はコミットしない
+- Team ID・App Group の ID・証明書・鍵はコミットしない。Team ID と App Group の ID は環境変数 `SNAPNAME_TEAM_ID`・`SNAPNAME_APP_GROUP_ID`（か、git に入れない `Config/Local.xcconfig`）から入れる。コードと Package にも ID を書かない（テストでは架空の ID を使う）
 
 ## Review Focus
 
@@ -179,8 +180,12 @@ func testOldRecordWithoutNewFieldsDecodes() throws { /* fileID と addedKeywords
 - Produces:
   - `public struct SnapnameSettings: Codable, Sendable, Equatable { var provider: ProviderSettings = .init(); var naming: NameOptions = .init(); var includeScreenRecordings = false }`。`init(from:)` は項目ごとに読み、読めない・ない項目は既定値にする（一部が壊れた JSON でも残りは使う）
   - `public struct SettingsStore: Sendable { init(fileURL: URL); func load() -> SnapnameSettings; func save(_: SnapnameSettings) throws }`。`load` はファイルがない・壊れているとき既定値。`save` は親フォルダを作り、atomic に書く
-  - `public enum SettingsLocation { static let appGroupID = "X575868CD4.party.yoriai.snapname"; static func sharedFileURL(home: URL) -> URL }` → `<home>/Library/Group Containers/X575868CD4.party.yoriai.snapname/settings.json`
-  - CLI: 起動時に `SettingsStore(fileURL: SettingsLocation.sharedFileURL(home: FileManager.default.homeDirectoryForCurrentUser)).load()` を土台にし、指定されたオプションだけで上書きする。そのため `CommonOptions` の各 `@Option` は Optional（`var provider: Provider?` など）にし、`--send-image` と `--no-timestamp` は指定されたときだけ上書きする。`validate()` は指定された値だけ確かめる
+  - `public enum SettingsLocation`:
+    - `static let infoPlistKey = "SnapnameAppGroupID"`、`static let environmentKey = "SNAPNAME_APP_GROUP_ID"`
+    - `static func sharedFileURL(home: URL, appGroupID: String) -> URL` → `<home>/Library/Group Containers/<appGroupID>/settings.json`
+    - `static func appGroupID(infoDictionary: [String: Any]?) -> String?`: `SnapnameAppGroupID` の値。空、または展開されていない `$(` を含むなら nil
+    - `static func appGroupIDForCLI(environment: [String: String], executableURL: URL) -> String?`: 1. 環境変数 `SNAPNAME_APP_GROUP_ID`（空でなければ）、2. 実行ファイルのシンボリックリンクを解決し、上にたどって最初の `*.app/Contents/Info.plist` の `SnapnameAppGroupID`（Plan 3 で CLI をアプリに同梱するため）、3. nil
+  - CLI: `appGroupIDForCLI(environment: ProcessInfo.processInfo.environment, executableURL: Bundle.main.executableURL!)` が nil でなければ `SettingsStore(fileURL: SettingsLocation.sharedFileURL(home: FileManager.default.homeDirectoryForCurrentUser, appGroupID:)).load()`、nil なら `SnapnameSettings()` を土台にし、指定されたオプションだけで上書きする。そのため `CommonOptions` の各 `@Option` は Optional（`var provider: Provider?` など）にし、`--send-image` と `--no-timestamp` は指定されたときだけ上書きする。`validate()` は指定された値だけ確かめる
   - CLI の上書きの関数は、テストできるように `CommonOptions.resolve(base: SnapnameSettings) -> SnapnameSettings` にする
 
 - [ ] **Step 1: 失敗するテストを書く**
@@ -191,8 +196,20 @@ func testRoundTrip() throws             { /* provider .ollama、language .englis
 func testPartlyBrokenFileKeepsGoodParts() throws {
     // {"provider": 42, "naming": {"language":"english","includeTimestamp":true,"timestampFormat":"yyyy","maxLength":40}} → provider は既定、naming は english
 }
-func testSharedFileURL() { XCTAssertEqual(SettingsLocation.sharedFileURL(home: URL(fileURLWithPath: "/Users/a")).path,
-    "/Users/a/Library/Group Containers/X575868CD4.party.yoriai.snapname/settings.json") }
+func testSharedFileURL() { XCTAssertEqual(SettingsLocation.sharedFileURL(home: URL(fileURLWithPath: "/Users/a"), appGroupID: "TEAM123.example.app").path,
+    "/Users/a/Library/Group Containers/TEAM123.example.app/settings.json") }
+func testAppGroupIDIgnoresUnexpandedOrEmpty() {
+    XCTAssertNil(SettingsLocation.appGroupID(infoDictionary: ["SnapnameAppGroupID": "$(SNAPNAME_APP_GROUP_ID)"]))
+    XCTAssertNil(SettingsLocation.appGroupID(infoDictionary: ["SnapnameAppGroupID": ""]))
+    XCTAssertEqual(SettingsLocation.appGroupID(infoDictionary: ["SnapnameAppGroupID": "TEAM123.example.app"]), "TEAM123.example.app")
+}
+func testCLIPrefersEnvironmentThenBundledApp() throws {
+    // 一時フォルダに Fake.app/Contents/Info.plist（SnapnameAppGroupID = "TEAM123.from.plist"）と Fake.app/Contents/MacOS/snapname を作り、
+    // 別の場所からその実行ファイルへのシンボリックリンクを張る
+    XCTAssertEqual(SettingsLocation.appGroupIDForCLI(environment: ["SNAPNAME_APP_GROUP_ID": "TEAM123.from.env"], executableURL: link), "TEAM123.from.env")
+    XCTAssertEqual(SettingsLocation.appGroupIDForCLI(environment: [:], executableURL: link), "TEAM123.from.plist")
+    XCTAssertNil(SettingsLocation.appGroupIDForCLI(environment: [:], executableURL: dir.url("plain/snapname")))
+}
 // CLIOptionsTests
 func testFlagsOverrideOnlyWhatIsGiven() throws {
     var base = SnapnameSettings(); base.provider.provider = .ollama; base.naming.language = .english
@@ -330,15 +347,17 @@ func testProcessExistingRenamesConfirmedFiles() async throws
 
 **Interfaces:**
 - Produces:
-  - `project.yml`: `name: Snapname`、`options.bundleIdPrefix: party.yoriai`、`deploymentTarget.macOS: "26.0"`、`developmentLanguage: ja`、`packages.SnapnameCore.path: SnapnameCore`、`configFiles` に Debug / Release。ターゲット `Snapname`（`type: application`、`platform: macOS`、`SWIFT_VERSION: "6.0"`、`GENERATE_INFOPLIST_FILE: YES`、`INFOPLIST_KEY_LSUIElement: YES`、`INFOPLIST_KEY_CFBundleDisplayName: snapname`、`MARKETING_VERSION: "0.1.0"`、`CURRENT_PROJECT_VERSION: "1"`、`PRODUCT_BUNDLE_IDENTIFIER: party.yoriai.snapname`、`ENABLE_HARDENED_RUNTIME: YES`）。`info.properties` に `SnapnameOtherEditionBundleID: $(SNAPNAME_OTHER_EDITION_BUNDLE_ID)`。`entitlements.properties` は Global Constraints の 4 つ（App Group はまだ入れない）
-  - `Config/Base.xcconfig`: `DEVELOPMENT_TEAM = X575868CD4`、`SNAPNAME_OTHER_EDITION_BUNDLE_ID = party.yoriai.snapname.direct`、`CODE_SIGN_IDENTITY = -`、`CODE_SIGN_STYLE = Manual`（この Mac に Team の証明書がないため。Plan 3 で直す。そう書いたコメントを付ける）
+  - `project.yml`: `name: Snapname`、`options.bundleIdPrefix: party.yoriai`、`deploymentTarget.macOS: "26.0"`、`developmentLanguage: ja`、`packages.SnapnameCore.path: SnapnameCore`、`configFiles` に Debug / Release。ターゲット `Snapname`（`type: application`、`platform: macOS`、`SWIFT_VERSION: "6.0"`、`GENERATE_INFOPLIST_FILE: YES`、`INFOPLIST_KEY_LSUIElement: YES`、`INFOPLIST_KEY_CFBundleDisplayName: snapname`、`MARKETING_VERSION: "0.1.0"`、`CURRENT_PROJECT_VERSION: "1"`、`PRODUCT_BUNDLE_IDENTIFIER: party.yoriai.snapname`、`ENABLE_HARDENED_RUNTIME: YES`）。`info.properties` に `SnapnameOtherEditionBundleID: $(SNAPNAME_OTHER_EDITION_BUNDLE_ID)` と `SnapnameAppGroupID: $(SNAPNAME_APP_GROUP_ID)`。`entitlements.properties` は Global Constraints の 4 つ（App Group の権限は Plan 3 で、`SNAPNAME_APP_GROUP_ID` があるときだけ入れる）
+  - `Config/Base.xcconfig`: `DEVELOPMENT_TEAM = $(SNAPNAME_TEAM_ID)`、`SNAPNAME_OTHER_EDITION_BUNDLE_ID = party.yoriai.snapname.direct`、`CODE_SIGN_IDENTITY = -`、`CODE_SIGN_STYLE = Manual`（Plan 3 で、Team ID があるときの署名に直す。そう書いたコメントを付ける）、最後に `#include? "Local.xcconfig"`
+  - `SNAPNAME_TEAM_ID` と `SNAPNAME_APP_GROUP_ID` は、コミットする xcconfig と project.yml では定義しない（定義すると環境変数より xcconfig が勝つため）。xcodebuild は環境変数をビルド設定として読むので、環境変数でも `Config/Local.xcconfig` でも入り、どちらもなければ空に展開される。Step 3 で、環境変数 `SNAPNAME_APP_GROUP_ID=TEST123.example.app` を付けてビルドしたとき Info.plist の `SnapnameAppGroupID` がその値になり、付けないとき空になることを `plutil -p` で確かめる
+  - `Config/Local.xcconfig.example`（`SNAPNAME_TEAM_ID = ABCDE12345`、`SNAPNAME_APP_GROUP_ID = ABCDE12345.party.yoriai.snapname`）をコミットし、`.gitignore` に `Config/Local.xcconfig` を足す。README に、環境変数か Local.xcconfig で入れることを書く
   - `Makefile`: `app:` → `xcodegen generate && xcodebuild -project Snapname.xcodeproj -scheme Snapname -configuration Debug -derivedDataPath build build`。`run:` → `app` の後に `open build/Build/Products/Debug/Snapname.app`
   - `SnapnameApp`: `@main struct SnapnameApp: App`。`MenuBarExtra("snapname", systemImage: "text.viewfinder")` に「終了」だけ（中身は Task 9）。`Settings { Text("…") }` の仮置き（Task 10）
   - `Warmup.run()`: 起動時に `Task.detached(priority: .utility)` で、Foundation Models が使えれば `LanguageModelSession(instructions: Prompt.instructions).prewarm()`、そして 64×64 の白い画像で `VisionAnalyzer().analyze` を 1 回。失敗は無視する。`Prompt` が `internal` なら、`SnapnameCore` に `public static func prewarm()` を `FoundationModelsGenerator` に足して使う
 
 - [ ] **Step 1: ファイルを作る**（上のとおり）
 - [ ] **Step 2: ビルドを確かめる** — Run: `make app` / Expected: `** BUILD SUCCEEDED **`、Swift の警告なし
-- [ ] **Step 3: 起動を確かめる** — Run: `make run`、数秒後に `pgrep -x Snapname` / Expected: プロセスがあり、Dock にアイコンが出ない。`codesign -d --entitlements - build/Build/Products/Debug/Snapname.app` に 4 つの権限がある。確かめたら `pkill -x Snapname`
+- [ ] **Step 3: 起動を確かめる** — Run: `make run`、数秒後に `pgrep -x Snapname` / Expected: プロセスがあり、Dock にアイコンが出ない。`codesign -d --entitlements - build/Build/Products/Debug/Snapname.app` に 4 つの権限がある。確かめたら `pkill -x Snapname`。続けて、上の `SnapnameAppGroupID` の確認（環境変数ありとなしの 2 回ビルド）。`git grep -n "X575868CD4"` が設計書と計画の文書以外に何も出さないことも確かめる
 - [ ] **Step 4: Commit** — `git commit -m "feat(app): XcodeGen project, menu bar shell and warm-up"`
 
 ---
@@ -356,7 +375,7 @@ func testProcessExistingRenamesConfirmedFiles() async throws
   - `EditionCheck.otherEditionIsRunning() -> Bool`: Info.plist の `SnapnameOtherEditionBundleID` で `NSRunningApplication.runningApplications(withBundleIdentifier:)` が空でないか
   - `FrontmostAppObserver`: `NSWorkspace.didActivateApplicationNotification` を受けて `FrontmostAppTimeline` に記録する。`func name(at: Date) -> String?`
   - `@MainActor @Observable final class AppModel`: `folders: [URL]`、`isPaused: Bool`、`recent: [RenameRecord]`、`settings: SnapnameSettings`、`blockedByOtherEdition: Bool`。`start()` で、もう一方の版が動いていれば `blockedByOtherEdition = true` にして監視しない。そうでなければフォルダごとに `WatchPipeline`（`FolderWatcher`、`Snapnamer(chain: .make(settings.provider), options: settings.naming)`、`CaptureFilter(includeScreenRecordings:)`）を作って始める。`.renamed` を受けたら `recent` を更新し、通知に渡す（通知は Task 9。ここでは `onRenamed: ((RenameRecord) -> Void)?` の口だけ）
-  - 設定の場所: `FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SettingsLocation.appGroupID)` があれば `<それ>/settings.json`、なければ `Application Support/snapname/settings.json`。履歴は `Application Support/snapname/history.json`
+  - 設定の場所: `SettingsLocation.appGroupID(infoDictionary: Bundle.main.infoDictionary)` が nil でなく、`FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:)` があれば `<それ>/settings.json`、なければ `Application Support/snapname/settings.json`。履歴は `Application Support/snapname/history.json`
   - `func updateSettings(_:)`: 保存し、監視を作り直す
   - `func setPaused(_:)`、`func addFolder() async`、`func removeFolder(_:)`
 

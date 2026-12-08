@@ -43,7 +43,7 @@ Mac でスクリーンショット（と、設定でオンにすれば画面収�
 - **OS**: macOS 26 以上（Foundation Models が使えるのは macOS 26 から）。Apple Intelligence に対応していない Mac、またはオフにしている Mac でも動く（代わりの手段は下）
 - **App Store 版はサンドボックス**: 保存フォルダは利用者に選んでもらい、security-scoped bookmark で覚える。Ollama を使うため `com.apple.security.network.client` を付ける。他のアプリの設定（`com.apple.screencapture` など）は読めない前提で作る
 - **画面に浮かぶサムネイル**: macOS の既定では撮影後に約 5 秒サムネイルが出て、消えてからファイルが書かれる。サムネイルからのドラッグはファイルができる前に終わるので snapname とはぶつからない。5 秒の目標はファイルができてから数える
-- **リポジトリは public**: 証明書・API キー・App Store Connect の鍵はコミットしない。Team ID（`X575868CD4`）は署名済みアプリから誰でも見えるので、`Config/Base.xcconfig` にコミットしてよい
+- **リポジトリは public**: 証明書・API キー・App Store Connect の鍵はコミットしない。Team ID と App Group の ID もリポジトリに書かず、環境変数（`SNAPNAME_TEAM_ID`・`SNAPNAME_APP_GROUP_ID`）か git に入れない `Config/Local.xcconfig` から入れる（OSS を fork した人が自分の値でビルドできるように。2026-12-08 に変更）
 - **ライセンスは MIT**（`LICENSE` をリポジトリの直下に置く）。依存するライブラリも MIT と両立するもの（MIT・BSD・Apache-2.0 など。Sparkle は MIT）に限る
 - **無料**。App Store 版も直接配布版も同じ機能で、課金・広告・StoreKit はない
 - **Apple Developer のアカウントは yoriaistudio と共用**（Team `X575868CD4`）。bundle ID は yoriaistudio の決まりに合わせて `party.yoriai.snapname`
@@ -161,7 +161,7 @@ GitHub: `shoot16625/snapname`（public）。
 
 - `snapname rename <file...>`（手で名前を付ける）、`snapname suggest <file>`（名前の案を出すだけで変えない。`--json`）
 - CLI はサンドボックスなしの単体の実行ファイル（Developer ID で署名）。ターミナルから起動するので、サンドボックスを付けると引数のファイルに触れないため
-- 設定は App Group（`group.party.yoriai.snapname`）の UserDefaults に置き、アプリと CLI で共有する。`--provider` `--lang` で上書きできる
+- 設定は App Group のフォルダの `settings.json` に置き（App Group の ID は環境変数 `SNAPNAME_APP_GROUP_ID` から。Team ID を前に付ける形を勧める）、アプリと CLI で共有する。`--provider` `--lang` で上書きできる
 
 ### 11. テスト
 
