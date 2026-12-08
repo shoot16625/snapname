@@ -11,15 +11,19 @@ public struct NameFormatter: Sendable {
         self.timeZone = timeZone
     }
 
-    /// 拡張子なしの名前。slug が空、または収める余地がなければ nil。
-    public func baseName(for suggestion: NameSuggestion, capturedAt: Date) -> String? {
-        build(for: suggestion, capturedAt: capturedAt, reserved: 0)
+    /// 拡張子なしの名前。`.{拡張子}` の分を差し引いて maxLength に収める。
+    /// slug が空、または収める余地がなければ nil。
+    public func baseName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String) -> String? {
+        build(for: suggestion, capturedAt: capturedAt, reserved: Self.suffix(pathExtension).count)
     }
 
     public func fileName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String) -> String? {
-        let suffix = pathExtension.isEmpty ? "" : ".\(pathExtension)"
-        guard let base = build(for: suggestion, capturedAt: capturedAt, reserved: suffix.count) else { return nil }
-        return base + suffix
+        baseName(for: suggestion, capturedAt: capturedAt, pathExtension: pathExtension)
+            .map { $0 + Self.suffix(pathExtension) }
+    }
+
+    private static func suffix(_ pathExtension: String) -> String {
+        pathExtension.isEmpty ? "" : ".\(pathExtension)"
     }
 
     public func tags(for suggestion: NameSuggestion) -> [String] {

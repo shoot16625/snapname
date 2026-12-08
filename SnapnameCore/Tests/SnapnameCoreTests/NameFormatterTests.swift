@@ -37,7 +37,14 @@ final class NameFormatterTests: XCTestCase {
     }
     func testBaseNameHasNoExtension() {
         let f = NameFormatter(options: NameOptions(), timeZone: tokyo)
-        XCTAssertEqual(f.baseName(for: .init(slug: "x-y"), capturedAt: date), "2026-12-08_1432_x-y")
+        XCTAssertEqual(f.baseName(for: .init(slug: "x-y"), capturedAt: date, pathExtension: "png"), "2026-12-08_1432_x-y")
+    }
+    func testBaseNamePlusExtensionFitsMaxLength() {
+        let f = NameFormatter(options: NameOptions(), timeZone: tokyo)
+        let s = NameSuggestion(slug: String(repeating: "word-", count: 20) + "end")
+        let base = f.baseName(for: s, capturedAt: date, pathExtension: "png")!
+        XCTAssertLessThanOrEqual((base + ".png").count, 60)
+        XCTAssertEqual(f.fileName(for: s, capturedAt: date, pathExtension: "png"), base + ".png")
     }
     func testLocalizedUsesSlugLocalized() {
         let f = NameFormatter(options: NameOptions(language: .localized), timeZone: tokyo)
