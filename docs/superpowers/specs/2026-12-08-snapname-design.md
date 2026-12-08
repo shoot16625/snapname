@@ -87,7 +87,7 @@ GitHub: `shoot16625/snapname`（public）。
 | 入れ方 | App Store | `curl -fsSL https://raw.githubusercontent.com/shoot16625/snapname/main/scripts/install.sh \| bash`、Homebrew Cask（`shoot16625/homebrew-tap`） |
 | CLI | なし | `snapname` コマンドを同梱（install.sh が `~/.local/bin` か `/usr/local/bin` にリンク） |
 
-- 2 つは同じ bundle ID だと同じ Mac で混ざるので、直接配布版の bundle ID は `party.yoriai.snapname.direct` にする（設定の保存先も分かれる）
+- 2 つは同じ bundle ID だと同じ Mac で混ざるので、直接配布版の bundle ID は `party.yoriai.snapname.direct` にする。App Group の ID は 2 つの版で同じにし（配布のビルドで同じ `SNAPNAME_APP_GROUP_ID` を入れる）、`settings.json` を共有する。版を乗り換えても設定が残り、どちらの版の利用者も CLI で同じ設定を使える。2 つは同時には動かないので、書き込みはぶつからない（2026-12-08 に変更）
 - install.sh は GitHub Releases の最新の zip を取り、署名と公証を `spctl` で確かめてから `/Applications` に置く。書き込めなければ `~/Applications` に置く。sudo は求めない
 
 ### 3. 新しいスクショの見つけ方
