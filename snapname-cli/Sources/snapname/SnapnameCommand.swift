@@ -78,7 +78,9 @@ struct CommonOptions: ParsableArguments {
         guard provider.provider == .ollama,
               OllamaGenerator(baseURL: provider.ollamaURL, model: provider.ollamaModel).isRemote,
               let host = provider.ollamaURL.host else { return nil }
-        return "warning: screen text (and the image, if --send-image) will be sent to \(host)"
+        // ollamaSendImage may come from --send-image or from the shared settings file.
+        let what = provider.ollamaSendImage ? "screen text and the image (image sending is on)" : "screen text"
+        return "warning: \(what) will be sent to \(host)"
     }
 
     /// Resolves against the shared settings, warns if needed, and builds the Snapnamer.

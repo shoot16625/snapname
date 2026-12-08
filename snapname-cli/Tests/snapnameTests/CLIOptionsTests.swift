@@ -76,7 +76,23 @@ final class RemoteWarningTests: XCTestCase {
 
     func testWarningForRemoteOllama() throws {
         let o = try CommonOptions.parse(["--provider", "ollama", "--ollama-url", "http://192.168.0.5:11434"])
-        XCTAssertEqual(o.remoteWarning(for: o.resolve(base: SnapnameSettings())), "warning: screen text (and the image, if --send-image) will be sent to 192.168.0.5")
+        XCTAssertEqual(o.remoteWarning(for: o.resolve(base: SnapnameSettings())), "warning: screen text will be sent to 192.168.0.5")
+    }
+
+    func testWarningMentionsImageWhenSendImageFlagIsGiven() throws {
+        let o = try CommonOptions.parse(["--provider", "ollama", "--ollama-url", "http://192.168.0.5:11434", "--send-image"])
+        XCTAssertEqual(o.remoteWarning(for: o.resolve(base: SnapnameSettings())),
+                       "warning: screen text and the image (image sending is on) will be sent to 192.168.0.5")
+    }
+
+    func testWarningMentionsImageWhenSettingsFileSendsImage() throws {
+        var base = SnapnameSettings()
+        base.provider.provider = .ollama
+        base.provider.ollamaURL = URL(string: "http://192.168.0.5:11434")!
+        base.provider.ollamaSendImage = true
+        let o = try CommonOptions.parse([])
+        XCTAssertEqual(o.remoteWarning(for: o.resolve(base: base)),
+                       "warning: screen text and the image (image sending is on) will be sent to 192.168.0.5")
     }
 
     func testNoWarningForOtherProviders() throws {
