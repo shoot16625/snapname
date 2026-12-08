@@ -10,11 +10,11 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-08-snapname-design.md`（§3、§4 の最前面のアプリ、§8、§9、§10 の設定の共有）。Plan 1 から持ち越した項目: `docs/superpowers/plans/2026-12-08-plan2-carryover.md`。
 
-**この計画の範囲:** アプリと、それが頼る中心部分の直し、CLI が共有の設定を読むところまで。署名（Team `X575868CD4`）・App Store 版と直接配布版の出し分け・公証・Sparkle・install.sh・Homebrew・ADR は Plan 3。
+**この計画の範囲:** アプリと、それが頼る中心部分の直し、CLI が共有の設定を読むところまで。署名（yoriaistudio のチーム。ID は Local.xcconfig / 環境変数で渡す）・App Store 版と直接配布版の出し分け・公証・Sparkle・install.sh・Homebrew・ADR は Plan 3。
 
 **この計画で決めたこと（設計書と違う点）:**
 - Team ID と App Group の ID はリポジトリに書かず、環境変数 `SNAPNAME_TEAM_ID` と `SNAPNAME_APP_GROUP_ID` で入れる（OSS なので、fork した人が自分の値でビルドできるように）。`Config/Local.xcconfig`（git に入れない）に書いてもよい。どちらもなければ、署名はその場の署名（`CODE_SIGN_IDENTITY = -`）、App Group なしでビルドでき、設定はアプリの中だけに置く。設計書の「Team ID は `Config/Base.xcconfig` にコミットしてよい」はこれで置き換える
-- 配布用の App Group の ID は Team ID を前に付ける形（例 `<TEAM_ID>.party.yoriai.snapname`）を勧める。`group.` で始まる形は macOS では provisioning profile が要り、profile を埋め込めない CLI からは読めないため。App Group の権限（entitlement）と実際の共有の確認は、正しい署名ができる Plan 3 で入れる。この Mac には Team `X575868CD4` の証明書がないので、Plan 2 のビルドは環境変数なし（その場の署名）で確かめる
+- 配布用の App Group の ID は Team ID を前に付ける形（例 `<TEAM_ID>.party.yoriai.snapname`）を勧める。`group.` で始まる形は macOS では provisioning profile が要り、profile を埋め込めない CLI からは読めないため。App Group の権限（entitlement）と実際の共有の確認は、正しい署名ができる Plan 3 で入れる。この Mac には yoriaistudio のチーム（ID は Local.xcconfig / 環境変数で渡す）の証明書がないので、Plan 2 のビルドは環境変数なし（その場の署名）で確かめる
 - 設定の共有は UserDefaults ではなく、App Group のフォルダに置く `settings.json` にする（CLI がファイルとして読めるようにするため）。App Group のフォルダが使えないとき、アプリは自分の Application Support に置き、CLI は既定値を使う
 - 同じ Mac で App Store 版と直接配布版が両方動いているかは、App Group の印ではなく `NSRunningApplication` でもう一方の bundle ID を探して判定する（App Group なしでもサンドボックスの中で動くため）
 - 「元に戻す」をしたファイルには処理済みの印を残す（印を外すと、監視が元の名前のファイルをまた処理してしまうため）
@@ -357,7 +357,7 @@ func testProcessExistingRenamesConfirmedFiles() async throws
 
 - [ ] **Step 1: ファイルを作る**（上のとおり）
 - [ ] **Step 2: ビルドを確かめる** — Run: `make app` / Expected: `** BUILD SUCCEEDED **`、Swift の警告なし
-- [ ] **Step 3: 起動を確かめる** — Run: `make run`、数秒後に `pgrep -x Snapname` / Expected: プロセスがあり、Dock にアイコンが出ない。`codesign -d --entitlements - build/Build/Products/Debug/Snapname.app` に 4 つの権限がある。確かめたら `pkill -x Snapname`。続けて、上の `SnapnameAppGroupID` の確認（環境変数ありとなしの 2 回ビルド）。`git grep -n "X575868CD4"` が設計書と計画の文書以外に何も出さないことも確かめる
+- [ ] **Step 3: 起動を確かめる** — Run: `make run`、数秒後に `pgrep -x Snapname` / Expected: プロセスがあり、Dock にアイコンが出ない。`codesign -d --entitlements - build/Build/Products/Debug/Snapname.app` に 4 つの権限がある。確かめたら `pkill -x Snapname`。続けて、上の `SnapnameAppGroupID` の確認（環境変数ありとなしの 2 回ビルド）。実際の Team ID で `git grep -n` して、何も出ないことも確かめる
 - [ ] **Step 4: Commit** — `git commit -m "feat(app): XcodeGen project, menu bar shell and warm-up"`
 
 ---

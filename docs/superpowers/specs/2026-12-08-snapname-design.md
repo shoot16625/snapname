@@ -46,7 +46,7 @@ Mac でスクリーンショット（と、設定でオンにすれば画面収�
 - **リポジトリは public**: 証明書・API キー・App Store Connect の鍵はコミットしない。Team ID と App Group の ID もリポジトリに書かず、環境変数（`SNAPNAME_TEAM_ID`・`SNAPNAME_APP_GROUP_ID`）か git に入れない `Config/Local.xcconfig` から入れる（OSS を fork した人が自分の値でビルドできるように。2026-12-08 に変更）
 - **ライセンスは MIT**（`LICENSE` をリポジトリの直下に置く）。依存するライブラリも MIT と両立するもの（MIT・BSD・Apache-2.0 など。Sparkle は MIT）に限る
 - **無料**。App Store 版も直接配布版も同じ機能で、課金・広告・StoreKit はない
-- **Apple Developer のアカウントは yoriaistudio と共用**（Team `X575868CD4`）。bundle ID は yoriaistudio の決まりに合わせて `party.yoriai.snapname`
+- **Apple Developer のアカウントは yoriaistudio と共用**（yoriaistudio のチーム。ID は Local.xcconfig / 環境変数で渡す）。bundle ID は yoriaistudio の決まりに合わせて `party.yoriai.snapname`
 - **作りは yoriaistudio の iOS アプリに合わせる**: `project.yml`（XcodeGen）から作り `.xcodeproj` はコミットしない、ロジックは Swift Package に置いて `swift test` で試す、Makefile から操作する（`apps/kanetame-ios` と同じ）
 
 ## 作り方の候補（A を採用）
