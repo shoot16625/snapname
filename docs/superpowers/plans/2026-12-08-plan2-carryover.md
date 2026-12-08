@@ -22,3 +22,10 @@ Items found while reviewing Plan 1 (core + CLI) that Plan 2 (menu bar app) must 
 - `Snapnamer.plan`'s KeywordGenerator retry branch is unreachable; remove or keep as a guard.
 - Ollama with `"think": false` is untested against a live server; measure qwen3:4b against the 4 s budget.
 - CLI: no rename history (not undoable), no App Group settings yet (spec §10, plan line 572).
+
+## Left for later (after the Plan 2 live run)
+
+- Naming quality: the on-device model often picks generic or sidebar words (e.g. a Terminal + Claude Code recording → `terminal-file-naming`, claude.ai → sometimes `base-ui-projects`). Most promising lever: pass the frontmost window title as a hint (needs the Screen Recording permission; make it opt-in in Settings). Decided not to do it in Plan 2.
+- Recordings from older macOS versions carry neither the screen-capture xattr nor the QuickTime author `ReplayKitRecording`, so they are not detected.
+- Renamed files gain a `com.apple.quarantine` xattr when renamed by the sandboxed app; check whether this matters (Plan 3).
+- Mode C: the model sometimes repeats English keywords in the Japanese list, leaving fewer Japanese tags.
