@@ -81,4 +81,11 @@ final class NameFormatterTests: XCTestCase {
         let tags = formatter.tags(for: NameSuggestion(slug: "a", keywords: ["a\nb", String(repeating: "x", count: 200), "\u{7}"]))
         XCTAssertEqual(tags, ["ab", String(repeating: "x", count: 40)])
     }
+
+    func testTimestampHelperStripsSlashAndColon() {
+        let utc = TimeZone(identifier: "UTC")!
+        let date = Date(timeIntervalSince1970: 0)
+        XCTAssertEqual(NameFormatter.timestamp(format: "yyyy/MM/dd HH:mm", at: date, timeZone: utc), "19700101 0000")
+        XCTAssertEqual(NameFormatter.timestamp(format: "", at: date, timeZone: utc), "")
+    }
 }

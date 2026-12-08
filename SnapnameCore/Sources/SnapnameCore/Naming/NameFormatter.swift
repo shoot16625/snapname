@@ -23,6 +23,15 @@ public struct NameFormatter: Sendable {
             .map { $0 + Self.suffix(pathExtension) }
     }
 
+    /// 日時の部分。設定画面の見本もこれを使う。
+    public static func timestamp(format: String, at date: Date, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = format
+        return formatter.string(from: date).filter { $0 != "/" && $0 != ":" && $0 != "\0" }
+    }
+
     private static func suffix(_ pathExtension: String) -> String {
         pathExtension.isEmpty ? "" : ".\(pathExtension)"
     }
@@ -49,11 +58,7 @@ public struct NameFormatter: Sendable {
 
         var prefix = ""
         if options.includeTimestamp {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = timeZone
-            formatter.dateFormat = options.timestampFormat
-            let stamp = formatter.string(from: capturedAt).filter { $0 != "/" && $0 != ":" && $0 != "\0" }
+            let stamp = Self.timestamp(format: options.timestampFormat, at: capturedAt, timeZone: timeZone)
             prefix = stamp + "_"
         }
 

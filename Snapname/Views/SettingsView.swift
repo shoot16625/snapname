@@ -66,7 +66,7 @@ struct SettingsView: View {
                 if draft.naming.includeTimestamp {
                     TextField("日時の形", text: $formatText)
                         .focused($focus, equals: .format)
-                        .onSubmit(commitTexts)
+                        .onSubmit(commitNow)
                     formatSample
                 }
                 Stepper("最大の文字数: \(draft.naming.maxLength)", value: $draft.naming.maxLength, in: 20...120)
@@ -92,7 +92,7 @@ struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .onChange(of: draft) { scheduleCommit() }
-        .onChange(of: focus) { commitTexts() }
+        .onChange(of: focus) { commitNow() }
         .onDisappear { commitNow() }
         .onAppear {
             NSApp.activate()
@@ -105,10 +105,14 @@ struct SettingsView: View {
     @ViewBuilder private var ollamaFields: some View {
         TextField("URL", text: $urlText)
             .focused($focus, equals: .url)
-            .onSubmit(commitTexts)
+            .onSubmit(commitNow)
+        if Self.parseURL(urlText) == nil {
+            Text("URL の形が正しくありません（例: http://localhost:11434）。いまは \(effectiveURL.host ?? effectiveURL.absoluteString) を使っています")
+                .foregroundStyle(.red)
+        }
         TextField("モデル名", text: $modelText)
             .focused($focus, equals: .model)
-            .onSubmit(commitTexts)
+            .onSubmit(commitNow)
         Toggle("画像も渡す", isOn: $draft.provider.ollamaSendImage)
         Stepper("時間切れ: \(Int(draft.provider.timeoutSeconds)) 秒",
                 value: $draft.provider.timeoutSeconds, in: 1...120, step: 1)
@@ -118,11 +122,12 @@ struct SettingsView: View {
         }
     }
 
-    /// Host of the typed URL when it is not this Mac.
+    /// The URL actually in use: the typed one when valid, otherwise the saved one.
+    private var effectiveURL: URL { Self.parseURL(urlText) ?? model.settings.provider.ollamaURL }
+
     private var remoteHost: String? {
-        guard let url = Self.parseURL(urlText) else { return nil }
-        let generator = OllamaGenerator(baseURL: url, model: modelText)
-        return generator.isRemote ? (url.host ?? url.absoluteString) : nil
+        let url = effectiveURL
+        return OllamaGenerator(baseURL: url, model: modelText).isRemote ? (url.host ?? url.absoluteString) : nil
     }
 
     private static func parseURL(_ text: String) -> URL? {
@@ -133,19 +138,10 @@ struct SettingsView: View {
 
     // MARK: - Date format sample
 
-    /// Same formatting as `NameFormatter`.
-    private static func sample(format: String, at date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = format
-        return formatter.string(from: date).filter { $0 != "/" && $0 != ":" && $0 != "\0" }
-    }
-
     @ViewBuilder private var formatSample: some View {
-        let stamp = formatText.isEmpty ? "" : Self.sample(format: formatText, at: Date())
+        let stamp = formatText.isEmpty ? "" : NameFormatter.timestamp(format: formatText, at: Date())
         if stamp.isEmpty {
-            Text("日時の形が空です。日時は付きません").foregroundStyle(.orange)
+            Text("日時の形が空です。前の形のまま使います").foregroundStyle(.orange)
         } else {
             LabeledContent("見本", value: stamp + "_example-name")
         }
@@ -161,8 +157,6 @@ struct SettingsView: View {
             commitNow()
         }
     }
-
-    private func commitTexts() { commitNow() }
 
     private func commitNow() {
         commitTask?.cancel()

@@ -10,6 +10,7 @@ struct OnboardingView: View {
     @State private var notificationResult: String?
     @State private var loginOn = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    @State private var loginStatus = SMAppService.mainApp.status
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -40,9 +41,12 @@ struct OnboardingView: View {
                         do {
                             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                         } catch { loginError = error.localizedDescription }
-                        let status = SMAppService.mainApp.status
-                        loginOn = status == .enabled || status == .requiresApproval
+                        loginStatus = SMAppService.mainApp.status
+                        loginOn = loginStatus == .enabled || loginStatus == .requiresApproval
                     }))
+                if loginStatus == .requiresApproval {
+                    Text("システム設定 > 一般 > ログイン項目 で許可してください").foregroundStyle(.orange)
+                }
                 if let loginError { Text(loginError).foregroundStyle(.red) }
             }
             step("4. Apple Intelligence") {
