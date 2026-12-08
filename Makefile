@@ -4,4 +4,10 @@ test:
 cli:
 	cd snapname-cli && swift build -c release
 
-.PHONY: test cli
+app:
+	xcodegen generate && xcodebuild -project Snapname.xcodeproj -scheme Snapname -configuration Debug -derivedDataPath build build
+
+run: app
+	open build/Build/Products/Debug/Snapname.app
+
+.PHONY: test cli app run

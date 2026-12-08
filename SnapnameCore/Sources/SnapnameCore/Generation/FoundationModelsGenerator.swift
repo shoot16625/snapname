@@ -20,6 +20,12 @@ public struct FoundationModelsGenerator: NameGenerator {
         SystemLanguageModel.default.availability == .available
     }
 
+    /// Loads the on-device model ahead of the first request. Does nothing when the model is unavailable.
+    public static func prewarm() {
+        guard isAvailable else { return }
+        LanguageModelSession(instructions: Prompt.instructions).prewarm()
+    }
+
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
         let session = LanguageModelSession(instructions: Prompt.instructions)
         let result = try await session.respond(to: Prompt.input(for: analysis), generating: GeneratedName.self)

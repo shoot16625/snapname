@@ -1,0 +1,11 @@
+// SNAPNAME_TEAM_ID and SNAPNAME_APP_GROUP_ID are deliberately not defined here: an xcconfig
+// value would override the environment variable of the same name. Provide them through the
+// environment or the untracked Config/Local.xcconfig (see Local.xcconfig.example).
+DEVELOPMENT_TEAM = $(SNAPNAME_TEAM_ID)
+SNAPNAME_OTHER_EDITION_BUNDLE_ID = party.yoriai.snapname.direct
+
+// Ad-hoc signing for now. Plan 3 replaces this with real signing when a Team ID is present.
+CODE_SIGN_IDENTITY = -
+CODE_SIGN_STYLE = Manual
+
+#include? "Local.xcconfig"
