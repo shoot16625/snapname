@@ -2,6 +2,8 @@ import Foundation
 
 public enum SkipReason: String, Sendable {
     case missing, hidden, notScreenCapture, recordingDisabled, alreadyProcessed, directory
+    /// The file was created before watching started or resumed (e.g. an old screenshot edited and saved).
+    case existedBeforeWatching
 }
 
 public enum CaptureDecision: Equatable, Sendable {

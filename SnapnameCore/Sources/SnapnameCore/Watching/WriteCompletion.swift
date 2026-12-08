@@ -1,6 +1,12 @@
 import Foundation
 
 public enum WriteCompletion {
+    /// How long to wait for a file to finish being written. Screen recordings are written in place
+    /// for as long as the recording runs, so they get much longer than screenshots.
+    public static func timeout(for url: URL) -> Duration {
+        ["mov", "mp4"].contains(url.pathExtension.lowercased()) ? .seconds(600) : .seconds(15)
+    }
+
     /// `stableChecks` は同じ大きさを続けて見た回数（2 なら、1 interval のあいだ変わらなかった）。
     /// ファイルの大きさを `interval` ごとに見て、0 より大きい同じ値が `stableChecks` 回続いたら true。
     /// ファイルが消えた・`timeout` を過ぎた・キャンセルされたときは false。

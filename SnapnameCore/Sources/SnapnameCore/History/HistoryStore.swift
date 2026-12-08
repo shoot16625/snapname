@@ -63,13 +63,20 @@ public actor HistoryStore {
     public func rename(id: UUID, toBaseName: String) throws -> URL {
         guard let index = items.firstIndex(where: { $0.id == id }) else { throw UndoError.renamedFileMissing }
         let record = items[index]
-        let base = Slug.localized(toBaseName)
+        let base = Slug.localized(Self.droppingExtension(record.renamedURL.pathExtension, from: toBaseName))
         guard !base.isEmpty else { throw RenameError.invalidName }
         try ensureSameFile(record)
         let renamed = try SafeRenamer.rename(record.renamedURL, toBaseName: base, pathExtension: record.renamedURL.pathExtension)
         items[index].renamedURL = renamed
         try save()
         return renamed
+    }
+
+    /// "invoice.png" typed for a .png file means "invoice": drop a trailing extension equal to the file's own.
+    static func droppingExtension(_ ext: String, from name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ext.isEmpty, trimmed.lowercased().hasSuffix("." + ext.lowercased()) else { return name }
+        return String(trimmed.dropLast(ext.count + 1))
     }
 
     /// Throws `.fileChanged` when the file at `renamedURL` is not the one we renamed.

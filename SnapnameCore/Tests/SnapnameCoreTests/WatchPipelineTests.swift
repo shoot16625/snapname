@@ -51,6 +51,7 @@ final class WatchPipelineTests: XCTestCase {
 
     private func rig(
         before: [String] = [],
+        includeScreenRecordings: Bool = true,
         waitForWrite: @escaping @Sendable (URL) async -> Bool = { _ in true },
         appName: @escaping @Sendable (Date) async -> String? = { _ in "Slack" }
     ) -> Rig {
@@ -65,7 +66,7 @@ final class WatchPipelineTests: XCTestCase {
         let source = ManualEventSource()
         let pipeline = WatchPipeline(
             folder: dir.url, source: source, snapnamer: snapnamer,
-            filter: CaptureFilter(includeScreenRecordings: true), history: history,
+            filter: CaptureFilter(includeScreenRecordings: includeScreenRecordings), history: history,
             appName: appName, waitForWrite: waitForWrite)
         return Rig(dir: dir, source: source, pipeline: pipeline, history: history, historyDir: historyDir)
     }
@@ -201,5 +202,70 @@ final class WatchPipelineTests: XCTestCase {
             return true
         }
         XCTAssertEqual(finished, true)
+    }
+
+    private func setCreationDate(_ date: Date, of url: URL) throws {
+        var u = url
+        var values = URLResourceValues()
+        values.creationDate = date
+        try u.setResourceValues(values)
+    }
+
+    /// Like Preview's safe-save: the edited file is a new inode, but keeps the old creation date.
+    func testFileCreatedBeforeWatchingIsIgnoredEvenAsNewInode() async throws {
+        let r = rig()
+        let events = EventCollector(await r.pipeline.start())
+        let url = screenshot(r.dir, shot)
+        try setCreationDate(Date().addingTimeInterval(-3600), of: url)
+        r.source.send(url)
+        assertSkipped(await events.next(0), .existedBeforeWatching)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testFileCreatedBeforeResumeIsIgnored() async throws {
+        let r = rig()
+        let events = EventCollector(await r.pipeline.start())
+        await r.pipeline.setPaused(true)
+        await r.pipeline.setPaused(false)
+        let url = screenshot(r.dir, shot)
+        try setCreationDate(Date().addingTimeInterval(-60), of: url)
+        r.source.send(url)
+        assertSkipped(await events.next(0), .existedBeforeWatching)
+    }
+
+    func testProcessExistingIgnoresCreationDate() async throws {
+        let r = rig()
+        _ = await r.pipeline.start()
+        let url = screenshot(r.dir, shot)
+        try setCreationDate(Date().addingTimeInterval(-3600), of: url)
+        let results = EventCollector(await r.pipeline.processExisting([url]))
+        _ = renamed(await results.next(0))
+    }
+
+    /// Even without the processed mark (e.g. the xattr could not be written), a renamed file is not renamed again.
+    func testRenamedFileWithoutMarkIsNotProcessedAgain() async throws {
+        let r = rig()
+        let events = EventCollector(await r.pipeline.start())
+        r.source.send(screenshot(r.dir, shot))
+        let record = renamed(await events.next(0))!
+        try FileTagger.clearProcessed(record.renamedURL)
+        r.source.send(record.renamedURL)
+        assertSkipped(await events.next(1), .alreadyProcessed)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.renamedURL.path))
+    }
+
+    func testUpdateAppliesToFilesHandledAfterwards() async throws {
+        let r = rig(includeScreenRecordings: false)
+        let events = EventCollector(await r.pipeline.start())
+        r.source.send(screenshot(r.dir, "画面収録 2026-12-08 14.32.10.mov"))
+        assertSkipped(await events.next(0), .recordingDisabled)
+        let gen = MockGenerator(name: "mock", result: .success(NameSuggestion(slug: "demo", keywords: [])))
+        await r.pipeline.update(
+            snapnamer: Snapnamer(analyzer: StubAnalyzer(), chain: GeneratorChain(generators: [gen]), options: .init(),
+                                 timeZone: TimeZone(identifier: "Asia/Tokyo")!),
+            filter: CaptureFilter(includeScreenRecordings: true))
+        r.source.send(r.dir.url.appendingPathComponent("画面収録 2026-12-08 14.32.10.mov"))
+        let record = renamed(await events.next(1))
+        XCTAssertTrue(record?.renamedURL.lastPathComponent.hasSuffix("_demo.mov") ?? false)
     }
 }

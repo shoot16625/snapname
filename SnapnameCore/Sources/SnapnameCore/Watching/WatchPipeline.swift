@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 public enum PipelineEvent: Sendable {
     case renamed(RenameRecord)
@@ -10,21 +11,28 @@ public enum PipelineEvent: Sendable {
 /// File events in, renamed files out, for one watched folder.
 ///
 /// Flow per URL: filter, wait for the write to finish, filter again, skip files that were already in
-/// the folder when watching started (or resumed), then `Snapnamer.process`, `HistoryStore.append`.
+/// the folder when watching started (or resumed) or that were created before that, then `Snapnamer.process`, `HistoryStore.append`.
 /// Processing is strictly serial: one file at a time.
 public actor WatchPipeline {
     private let folder: URL
     private let source: any FileEventSource
-    private let snapnamer: Snapnamer
-    private let filter: CaptureFilter
+    private var snapnamer: Snapnamer
+    private var filter: CaptureFilter
     private let history: HistoryStore
     private let appName: @Sendable (Date) async -> String?
     private let waitForWrite: @Sendable (URL) async -> Bool
 
     private var started = false
     private var paused = false
-    /// `fileIdentifier`s of the files that were in the folder when watching started or resumed.
+    /// `fileIdentifier`s of the files that were in the folder when watching started or resumed,
+    /// plus the files this pipeline renamed (so a file whose processed mark could not be written is not renamed again).
     private var known: Set<UInt64> = []
+    /// When watching last started or resumed. A file saved as a new inode (e.g. Preview's safe-save)
+    /// keeps its creation date, so files created before this are left alone too.
+    private var watchingSince = Date()
+    /// Files created up to this long before `watchingSince` are already covered by the snapshot.
+    private static let creationSlack: TimeInterval = 2
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "snapname", category: "pipeline")
 
     private var pending: [URL] = []
     private var draining = false
@@ -43,7 +51,9 @@ public actor WatchPipeline {
         filter: CaptureFilter,
         history: HistoryStore,
         appName: @escaping @Sendable (Date) async -> String?,
-        waitForWrite: @escaping @Sendable (URL) async -> Bool = { await WriteCompletion.waitUntilStable($0) }
+        waitForWrite: @escaping @Sendable (URL) async -> Bool = {
+            await WriteCompletion.waitUntilStable($0, timeout: WriteCompletion.timeout(for: $0))
+        }
     ) {
         self.folder = folder
         self.source = source
@@ -60,7 +70,7 @@ public actor WatchPipeline {
     public func start() -> AsyncStream<PipelineEvent> {
         guard !started else { return AsyncStream { $0.finish() } }
         started = true
-        known = snapshot()
+        rememberExistingFiles()
         let (stream, continuation) = AsyncStream<PipelineEvent>.makeStream(bufferingPolicy: .unbounded)
         self.continuation = continuation
         let events = source.events()
@@ -85,7 +95,7 @@ public actor WatchPipeline {
         if value {
             pending.removeAll()
         } else {
-            known = snapshot()
+            rememberExistingFiles()
         }
     }
 
@@ -109,6 +119,13 @@ public actor WatchPipeline {
         }
         continuation.onTermination = { _ in task.cancel() }
         return stream
+    }
+
+    /// Replaces the naming and filtering settings. Applies to files whose handling starts after this call;
+    /// queued files and the remembered files are kept.
+    public func update(snapnamer: Snapnamer, filter: CaptureFilter) {
+        self.snapnamer = snapnamer
+        self.filter = filter
     }
 
     // MARK: - Event loop
@@ -157,18 +174,28 @@ public actor WatchPipeline {
     // MARK: - One file
 
     private func handle(_ url: URL, skipKnown: Bool) async -> PipelineEvent {
+        // Settings as they were when this file's handling began, even if `update` runs meanwhile.
+        let filter = self.filter
+        let snapnamer = self.snapnamer
         if case .skip(let reason) = filter.decision(for: url) { return .skipped(url, reason) }
         guard await waitForWrite(url) else { return .skipped(url, .missing) }
         if case .skip(let reason) = filter.decision(for: url) { return .skipped(url, reason) }
         if skipKnown, let id = FileTagger.fileIdentifier(of: url), known.contains(id) {
             return .skipped(url, .alreadyProcessed)
         }
-        let capturedAt = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+        let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
+        if skipKnown, let created, created < watchingSince.addingTimeInterval(-Self.creationSlack) {
+            return .skipped(url, .existedBeforeWatching)
+        }
+        let capturedAt = created ?? Date()
         let app = await appName(capturedAt)
         do {
             let record = try await snapnamer.process(fileAt: url, appName: app, capturedAt: capturedAt)
+            if let id = record.fileID ?? FileTagger.fileIdentifier(of: record.renamedURL) { known.insert(id) }
             // The rename already happened; a history write failure must not hide it.
-            try? await history.append(record)
+            do { try await history.append(record) } catch {
+                Self.log.error("could not save history: \(String(describing: error), privacy: .public)")
+            }
             return .renamed(record)
         } catch SnapnameError.fileMissing {
             return .skipped(url, .missing)
@@ -191,7 +218,8 @@ public actor WatchPipeline {
             at: folder, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants])) ?? []
     }
 
-    private func snapshot() -> Set<UInt64> {
-        Set(directChildren().compactMap { FileTagger.fileIdentifier(of: $0) })
+    private func rememberExistingFiles() {
+        watchingSince = Date()
+        known = Set(directChildren().compactMap { FileTagger.fileIdentifier(of: $0) })
     }
 }

@@ -162,6 +162,18 @@ final class HistoryStoreTests: XCTestCase {
         let got = await h.records().first?.renamedURL; XCTAssertEqual(got, url)
     }
 
+    func testRenameDropsTypedExtensionMatchingTheFile() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: [], date: .now)
+        try await h.append(rec)
+        let url = try await h.rename(id: rec.id, toBaseName: "invoice.png")
+        XCTAssertEqual(url.lastPathComponent, "invoice.png")
+        let again = try await h.rename(id: rec.id, toBaseName: "receipt.PNG")
+        XCTAssertEqual(again.lastPathComponent, "receipt.png")
+    }
+
     func testRenameRejectsEmptyName() async throws {
         let d = TempDirectory(); let orig = d.touch("a.png")
         let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")

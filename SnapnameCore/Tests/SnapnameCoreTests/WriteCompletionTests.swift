@@ -62,4 +62,11 @@ final class WriteCompletionTests: XCTestCase {
         let ok = await WriteCompletion.waitUntilStable(d.touch("a.png", contents: Data()), interval: .milliseconds(20), stableChecks: 2, timeout: .milliseconds(300))
         XCTAssertFalse(ok)
     }
+
+    func testTimeoutIsLongerForScreenRecordings() {
+        XCTAssertEqual(WriteCompletion.timeout(for: URL(fileURLWithPath: "/tmp/a.png")), .seconds(15))
+        XCTAssertEqual(WriteCompletion.timeout(for: URL(fileURLWithPath: "/tmp/a.mov")), .seconds(600))
+        XCTAssertEqual(WriteCompletion.timeout(for: URL(fileURLWithPath: "/tmp/a.MOV")), .seconds(600))
+        XCTAssertEqual(WriteCompletion.timeout(for: URL(fileURLWithPath: "/tmp/a.mp4")), .seconds(600))
+    }
 }
