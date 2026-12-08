@@ -9,10 +9,11 @@ enum VideoFrames {
         let seconds = try await asset.load(.duration).seconds
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.requestedTimeToleranceBefore = .positiveInfinity
-        generator.requestedTimeToleranceAfter = .positiveInfinity
+        let tolerance = CMTime(seconds: 0.5, preferredTimescale: 600)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
 
-        let times = [0, seconds / 2, max(0, seconds - 0.1)]
+        let times = seconds.isFinite && seconds > 0 ? [0, seconds / 2, max(0, seconds - 0.1)] : [0]
         var frames: [CGImage] = []
         for t in times {
             frames.append(try await generator.image(at: CMTime(seconds: t, preferredTimescale: 600)).image)
