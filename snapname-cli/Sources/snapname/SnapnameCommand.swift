@@ -1,0 +1,141 @@
+import ArgumentParser
+import Foundation
+import SnapnameCore
+
+extension Provider: @retroactive ExpressibleByArgument {}
+extension NameLanguage: @retroactive ExpressibleByArgument {}
+
+struct CommonOptions: ParsableArguments {
+    @Option(help: "Name generator: apple, ollama or keywords.")
+    var provider: Provider = .apple
+
+    @Option(help: "Name language: english, localized or bilingual.")
+    var lang: NameLanguage = .bilingual
+
+    @Option(name: .customLong("ollama-url"), help: "Ollama base URL.")
+    var ollamaURL: String = "http://localhost:11434"
+
+    @Option(help: "Ollama model name.")
+    var model: String = "qwen3:4b"
+
+    @Flag(name: .customLong("send-image"), help: "Send the image itself to Ollama (default: text only).")
+    var sendImage = false
+
+    @Flag(name: .customLong("no-timestamp"), help: "Leave the date and time out of the name.")
+    var noTimestamp = false
+
+    @Option(name: .customLong("max-length"), help: "Maximum length of the whole file name.")
+    var maxLength: Int = 60
+
+    @Option(help: "Seconds to wait for the generator before falling back to keywords.")
+    var timeout: Double = 4
+
+    func providerSettings() -> ProviderSettings {
+        let defaults = ProviderSettings()
+        return ProviderSettings(
+            provider: provider,
+            ollamaURL: URL(string: ollamaURL) ?? defaults.ollamaURL,
+            ollamaModel: model,
+            ollamaSendImage: sendImage,
+            timeoutSeconds: timeout)
+    }
+
+    func nameOptions() -> NameOptions {
+        NameOptions(language: lang, includeTimestamp: !noTimestamp, maxLength: maxLength)
+    }
+
+    func makeSnapnamer() -> Snapnamer {
+        Snapnamer(chain: .make(providerSettings()), options: nameOptions())
+    }
+}
+
+func describe(_ error: Error) -> String {
+    switch error {
+    case SnapnameError.fileMissing, RenameError.fileMissing: "file not found"
+    case SnapnameError.alreadyProcessed: "already processed (use --force)"
+    case SnapnameError.noName: "could not build a name"
+    case RenameError.exhausted: "could not find a free name"
+    case RenameError.system(let code): "rename failed: \(String(cString: strerror(code)))"
+    default: error.localizedDescription
+    }
+}
+
+func printError(_ message: String) {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+}
+
+@main
+struct SnapnameCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "snapname",
+        abstract: "Rename screenshots from their content.",
+        subcommands: [Rename.self, Suggest.self])
+}
+
+extension SnapnameCommand {
+    struct Rename: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Rename files and tag them.")
+
+        @OptionGroup var options: CommonOptions
+
+        @Flag(help: "Process files even if already processed.")
+        var force = false
+
+        @Flag(name: .customLong("dry-run"), help: "Print the new names without renaming.")
+        var dryRun = false
+
+        @Argument(help: "Image files to rename.")
+        var files: [String]
+
+        func run() async throws {
+            let snapnamer = options.makeSnapnamer()
+            var failed = false
+            for path in files {
+                let url = URL(fileURLWithPath: path)
+                do {
+                    let newName: String
+                    if dryRun {
+                        newName = try await snapnamer.plan(fileAt: url, appName: nil).fileName
+                    } else {
+                        newName = try await snapnamer.process(fileAt: url, appName: nil, force: force).renamedURL.lastPathComponent
+                    }
+                    print("\(url.lastPathComponent) -> \(newName)")
+                } catch {
+                    printError("\(path): \(describe(error))")
+                    failed = true
+                }
+            }
+            if failed { throw ExitCode.failure }
+        }
+    }
+
+    struct Suggest: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Print the name that would be used, without renaming.")
+
+        @OptionGroup var options: CommonOptions
+
+        @Flag(help: "Print JSON with fileName, tags and usedGenerator.")
+        var json = false
+
+        @Argument(help: "Image file.")
+        var file: String
+
+        func run() async throws {
+            let url = URL(fileURLWithPath: file)
+            let plan: NamePlan
+            do {
+                plan = try await options.makeSnapnamer().plan(fileAt: url, appName: nil)
+            } catch {
+                printError("\(file): \(describe(error))")
+                throw ExitCode.failure
+            }
+            if json {
+                let object: [String: Any] = ["fileName": plan.fileName, "tags": plan.tags, "usedGenerator": plan.usedGenerator]
+                let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
+                print(String(decoding: data, as: UTF8.self))
+            } else {
+                print(plan.fileName)
+            }
+        }
+    }
+}
