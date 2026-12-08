@@ -36,6 +36,7 @@ public actor HistoryStore {
     /// An unknown `id` is reported as `.renamedFileMissing` (nothing to undo).
     public func undo(id: UUID) throws -> URL {
         guard let record = items.first(where: { $0.id == id }) else { throw UndoError.renamedFileMissing }
+        try ensureSameFile(record)
         do {
             try SafeRenamer.renameExact(record.renamedURL, to: record.originalURL)
         } catch RenameError.fileMissing {
@@ -52,9 +53,30 @@ public actor HistoryStore {
         // The rename is what matters: tag, mark and save failures below must not throw.
         let restored = record.originalURL
         if !record.addedTags.isEmpty { try? FileTagger.removeTags(record.addedTags, from: restored) }
-        try? FileTagger.clearProcessed(restored)
+        if let keywords = record.addedKeywords, !keywords.isEmpty { try? FileTagger.removeSpotlightKeywords(keywords, from: restored) }
+        // The processed mark stays so the folder watcher does not rename the restored file again.
         drop(id)
         return restored
+    }
+
+    /// "Edit name": renames the file to the slugged `toBaseName` (never overwriting) and updates the record.
+    public func rename(id: UUID, toBaseName: String) throws -> URL {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { throw UndoError.renamedFileMissing }
+        let record = items[index]
+        let base = Slug.localized(toBaseName)
+        guard !base.isEmpty else { throw RenameError.invalidName }
+        try ensureSameFile(record)
+        let renamed = try SafeRenamer.rename(record.renamedURL, toBaseName: base, pathExtension: record.renamedURL.pathExtension)
+        items[index].renamedURL = renamed
+        try save()
+        return renamed
+    }
+
+    /// Throws `.fileChanged` when the file at `renamedURL` is not the one we renamed.
+    /// A missing file is left for the caller's rename to report.
+    private func ensureSameFile(_ record: RenameRecord) throws {
+        guard let expected = record.fileID, let actual = FileTagger.fileIdentifier(of: record.renamedURL) else { return }
+        if actual != expected { throw UndoError.fileChanged }
     }
 
     private func drop(_ id: UUID) {

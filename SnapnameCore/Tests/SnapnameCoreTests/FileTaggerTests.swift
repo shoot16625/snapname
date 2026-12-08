@@ -50,3 +50,16 @@ final class FileTaggerTests: XCTestCase {
         XCTAssertEqual(try FileTagger.addTags(["slack", "error"], to: url), ["error"])
     }
 }
+
+final class FileTaggerKeywordTests: XCTestCase {
+    func testWriteReturnsOnlyNewKeywordsAndRemoveIsCaseInsensitive() throws {
+        let d = TempDirectory(); let url = d.touch("a.png")
+        XCTAssertEqual(try FileTagger.writeSpotlightKeywords(["Invoice"], to: url), ["Invoice"])
+        XCTAssertEqual(try FileTagger.writeSpotlightKeywords(["invoice", "slack"], to: url), ["slack"])
+        try FileTagger.removeSpotlightKeywords(["SLACK"], from: url)
+        let data = try XCTUnwrap(ExtendedAttributes.get(FileTagger.keywordsAttribute, at: url))
+        XCTAssertEqual(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String], ["Invoice"])
+        try FileTagger.removeSpotlightKeywords(["invoice"], from: url)
+        XCTAssertNil(ExtendedAttributes.get(FileTagger.keywordsAttribute, at: url))
+    }
+}

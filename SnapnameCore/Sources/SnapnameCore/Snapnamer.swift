@@ -96,11 +96,14 @@ public struct Snapnamer: Sendable {
         // The name is primary; tag failures never undo the rename.
         var added: [String] = []
         do { added = try FileTagger.addTags(plan.tags, to: renamed) } catch { warnings.append(.tagsFailed) }
+        var addedKeywords: [String]?
         if writeSpotlightKeywords, !plan.tags.isEmpty {
-            do { try FileTagger.writeSpotlightKeywords(plan.tags, to: renamed) } catch { warnings.append(.keywordsFailed) }
+            do { addedKeywords = try FileTagger.writeSpotlightKeywords(plan.tags, to: renamed) } catch { warnings.append(.keywordsFailed) }
         }
 
-        return RenameRecord(id: UUID(), originalURL: url, renamedURL: renamed, addedTags: added, date: Date(), warnings: warnings)
+        return RenameRecord(
+            id: UUID(), originalURL: url, renamedURL: renamed, addedTags: added, date: Date(),
+            fileID: FileTagger.fileIdentifier(of: renamed), addedKeywords: addedKeywords, warnings: warnings)
     }
 
     private static func creationDate(of url: URL) -> Date? {

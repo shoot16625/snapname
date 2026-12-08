@@ -55,7 +55,7 @@ final class HistoryStoreTests: XCTestCase {
         let back = try await h.undo(id: rec.id)
         XCTAssertEqual(back.lastPathComponent, "スクリーンショット 1.png")
         XCTAssertEqual(try back.resourceValues(forKeys: [.tagNamesKey]).tagNames ?? [], [])
-        XCTAssertFalse(FileTagger.isProcessed(back)); let left = await h.records(); XCTAssertTrue(left.isEmpty)
+        XCTAssertTrue(FileTagger.isProcessed(back)); let left = await h.records(); XCTAssertTrue(left.isEmpty)
     }
 
     func testUndoWhenOriginalNameTakenKeepsRecord() async throws {
@@ -99,5 +99,98 @@ final class HistoryStoreTests: XCTestCase {
         }
         let count = await h.records().count; XCTAssertEqual(count, 1)
         XCTAssertEqual(try Data(contentsOf: renamed), Data("keep".utf8))
+    }
+
+    /// Creates the replacement before deleting the original so the two cannot share an inode.
+    private func swapInDifferentFile(at url: URL, in d: TempDirectory) throws {
+        let other = d.touch("other-file")
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: other, to: url)
+    }
+
+    func testUndoRefusesDifferentFile() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: [], date: .now,
+                               fileID: FileTagger.fileIdentifier(of: renamed))
+        try await h.append(rec)
+        try swapInDifferentFile(at: renamed, in: d)
+        do { _ = try await h.undo(id: rec.id); XCTFail("expected throw") } catch { XCTAssertEqual(error as? UndoError, .fileChanged) }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: orig.path))
+        let n = await h.records().count; XCTAssertEqual(n, 1)
+    }
+
+    func testUndoKeepsProcessedMark() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
+        try FileTagger.markProcessed(renamed)
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: [], date: .now,
+                               fileID: FileTagger.fileIdentifier(of: renamed))
+        try await h.append(rec)
+        let back = try await h.undo(id: rec.id)
+        XCTAssertEqual(back, orig)
+        XCTAssertTrue(FileTagger.isProcessed(orig))
+    }
+
+    func testUndoRemovesAddedKeywordsOnly() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        try FileTagger.writeSpotlightKeywords(["Invoice"], to: orig)
+        let gen = MockGenerator(name: "mock", result: .success(NameSuggestion(slug: "deploy", keywords: ["slack", "invoice"])))
+        let snap = Snapnamer(analyzer: StubAnalyzer(), chain: GeneratorChain(generators: [gen]), options: .init())
+        let rec = try await snap.process(fileAt: orig, appName: nil)
+        XCTAssertEqual(rec.addedKeywords, ["slack"])
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        try await h.append(rec)
+        let back = try await h.undo(id: rec.id)
+        let data = try XCTUnwrap(ExtendedAttributes.get(FileTagger.keywordsAttribute, at: back))
+        XCTAssertEqual(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String], ["Invoice"])
+    }
+
+    func testRenameEditsNameAndUpdatesRecord() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: [], date: .now,
+                               fileID: FileTagger.fileIdentifier(of: renamed))
+        try await h.append(rec)
+        let url = try await h.rename(id: rec.id, toBaseName: "deploy failed")
+        XCTAssertEqual(url.lastPathComponent, "deploy-failed.png")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        let got = await h.records().first?.renamedURL; XCTAssertEqual(got, url)
+    }
+
+    func testRenameRejectsEmptyName() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: [], date: .now)
+        try await h.append(rec)
+        do { _ = try await h.rename(id: rec.id, toBaseName: "///"); XCTFail("expected throw") } catch {
+            XCTAssertEqual(error as? RenameError, .invalidName)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.path))
+    }
+
+    func testRenameRefusesDifferentFile() async throws {
+        let d = TempDirectory(); let orig = d.touch("a.png")
+        let renamed = try SafeRenamer.rename(orig, toBaseName: "x", pathExtension: "png")
+        let h = HistoryStore(fileURL: d.url.appendingPathComponent("h.json"))
+        let rec = RenameRecord(id: UUID(), originalURL: orig, renamedURL: renamed, addedTags: [], date: .now,
+                               fileID: FileTagger.fileIdentifier(of: renamed))
+        try await h.append(rec)
+        try swapInDifferentFile(at: renamed, in: d)
+        do { _ = try await h.rename(id: rec.id, toBaseName: "new"); XCTFail("expected throw") } catch {
+            XCTAssertEqual(error as? UndoError, .fileChanged)
+        }
+    }
+
+    func testOldRecordWithoutNewFieldsDecodes() throws {
+        let json = #"[{"id":"E621E1F8-C36C-495A-93FC-0C247A3E6E5F","originalURL":"file:///a.png","renamedURL":"file:///b.png","addedTags":["x"],"date":"2026-01-01T00:00:00Z"}]"#
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let r = try decoder.decode([RenameRecord].self, from: Data(json.utf8))
+        XCTAssertNil(r[0].fileID); XCTAssertNil(r[0].addedKeywords)
     }
 }
