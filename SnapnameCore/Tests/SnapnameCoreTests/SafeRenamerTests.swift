@@ -48,3 +48,30 @@ final class SafeRenamerTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: d.url.appendingPathComponent("a-99.png")), Data("keep".utf8))
     }
 }
+
+final class SafeRenamerExactTests: XCTestCase {
+    func testRenameExactMovesFile() throws {
+        let d = TempDirectory(); let src = d.touch("a.png")
+        let dst = d.url.appendingPathComponent("b.png")
+        try SafeRenamer.renameExact(src, to: dst)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: src.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dst.path))
+    }
+
+    func testRenameExactRefusesToOverwrite() throws {
+        let d = TempDirectory(); let src = d.touch("a.png", contents: Data("src".utf8))
+        let dst = d.touch("b.png", contents: Data("keep".utf8))
+        XCTAssertThrowsError(try SafeRenamer.renameExact(src, to: dst)) {
+            XCTAssertEqual($0 as? RenameError, .system(EEXIST))
+        }
+        XCTAssertEqual(try Data(contentsOf: dst), Data("keep".utf8))
+        XCTAssertEqual(try Data(contentsOf: src), Data("src".utf8))
+    }
+
+    func testRenameExactMissingSourceThrows() {
+        let d = TempDirectory()
+        XCTAssertThrowsError(try SafeRenamer.renameExact(d.url.appendingPathComponent("no.png"), to: d.url.appendingPathComponent("b.png"))) {
+            XCTAssertEqual($0 as? RenameError, .fileMissing)
+        }
+    }
+}

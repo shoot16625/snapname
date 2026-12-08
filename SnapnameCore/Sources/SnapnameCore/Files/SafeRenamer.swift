@@ -35,4 +35,19 @@ public enum SafeRenamer {
         }
         throw RenameError.exhausted
     }
+
+    /// Renames `src` to exactly `dst`, never replacing an existing file.
+    /// ENOENT becomes `.fileMissing`; any other failure (including EEXIST) is `.system(errno)`.
+    public static func renameExact(_ src: URL, to dst: URL) throws {
+        let result = src.withUnsafeFileSystemRepresentation { s in
+            dst.withUnsafeFileSystemRepresentation { d in
+                renamex_np(s!, d!, UInt32(RENAME_EXCL))
+            }
+        }
+        if result == 0 { return }
+        switch errno {
+        case ENOENT: throw RenameError.fileMissing
+        case let code: throw RenameError.system(code)
+        }
+    }
 }
