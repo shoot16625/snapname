@@ -7,16 +7,16 @@ extension NameLanguage: @retroactive ExpressibleByArgument {}
 
 struct CommonOptions: ParsableArguments {
     @Option(help: "Name generator: apple, ollama or keywords.")
-    var provider: Provider = .apple
+    var provider: Provider = ProviderSettings().provider
 
     @Option(help: "Name language: english, localized or bilingual.")
-    var lang: NameLanguage = .bilingual
+    var lang: NameLanguage = NameOptions().language
 
     @Option(name: .customLong("ollama-url"), help: "Ollama base URL.")
-    var ollamaURL: String = "http://localhost:11434"
+    var ollamaURL: String = ProviderSettings().ollamaURL.absoluteString
 
     @Option(help: "Ollama model name.")
-    var model: String = "qwen3:4b"
+    var model: String = ProviderSettings().ollamaModel
 
     @Flag(name: .customLong("send-image"), help: "Send the image itself to Ollama (default: text only).")
     var sendImage = false
@@ -25,16 +25,31 @@ struct CommonOptions: ParsableArguments {
     var noTimestamp = false
 
     @Option(name: .customLong("max-length"), help: "Maximum length of the whole file name.")
-    var maxLength: Int = 60
+    var maxLength: Int = NameOptions().maxLength
 
     @Option(help: "Seconds to wait for the generator before falling back to keywords.")
-    var timeout: Double = 4
+    var timeout: Double = ProviderSettings().timeoutSeconds
+
+    private static func parseHTTPURL(_ string: String) -> URL? {
+        guard let url = URL(string: string),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
+    }
+
+    mutating func validate() throws {
+        guard Self.parseHTTPURL(ollamaURL) != nil else {
+            throw ValidationError("--ollama-url must be an http or https URL with a host (e.g. http://localhost:11434)")
+        }
+        guard maxLength >= 1 else { throw ValidationError("--max-length must be at least 1") }
+        guard timeout.isFinite, timeout > 0 else { throw ValidationError("--timeout must be a positive number of seconds") }
+    }
 
     func providerSettings() -> ProviderSettings {
-        let defaults = ProviderSettings()
-        return ProviderSettings(
+        ProviderSettings(
             provider: provider,
-            ollamaURL: URL(string: ollamaURL) ?? defaults.ollamaURL,
+            // validate() has already guaranteed this parses.
+            ollamaURL: Self.parseHTTPURL(ollamaURL) ?? ProviderSettings().ollamaURL,
             ollamaModel: model,
             ollamaSendImage: sendImage,
             timeoutSeconds: timeout)
