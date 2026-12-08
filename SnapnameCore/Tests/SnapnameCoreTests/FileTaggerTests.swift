@@ -43,4 +43,10 @@ final class FileTaggerTests: XCTestCase {
         let data = try XCTUnwrap(ExtendedAttributes.get("com.apple.metadata:kMDItemKeywords", at: url))
         XCTAssertEqual(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String], ["Invoice", "slack"])
     }
+
+    func testAddTagsIgnoresCase() throws {
+        let d = TempDirectory(); let url = d.touch("a.png")
+        _ = try FileTagger.addTags(["Slack"], to: url)
+        XCTAssertEqual(try FileTagger.addTags(["slack", "error"], to: url), ["error"])
+    }
 }

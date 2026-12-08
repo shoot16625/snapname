@@ -25,4 +25,12 @@ final class ScreenCaptureDetectorTests: XCTestCase {
         XCTAssertFalse(ScreenCaptureDetector.isScreenCapture(d.touch("invoice.pdf")))
         XCTAssertFalse(ScreenCaptureDetector.isScreenCapture(d.touch("Screenshot 2026-12-08.txt")))
     }
+
+    func testExplicitFalseAttributeWins() throws {
+        let d = TempDirectory()
+        let url = d.touch("スクリーンショット 2026-12-08 14.32.10.png")
+        let plist = try PropertyListSerialization.data(fromPropertyList: false, format: .binary, options: 0)
+        try ExtendedAttributes.set("com.apple.metadata:kMDItemIsScreenCapture", plist, at: url)
+        XCTAssertFalse(ScreenCaptureDetector.isScreenCapture(url))
+    }
 }

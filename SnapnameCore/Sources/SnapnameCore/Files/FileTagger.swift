@@ -8,9 +8,9 @@ public enum FileTagger {
     public static func addTags(_ tags: [String], to url: URL) throws -> [String] {
         var target = url
         let existing = try target.resourceValues(forKeys: [.tagNamesKey]).tagNames ?? []
-        var seen = Set(existing)
+        var seen = Set(existing.map { $0.lowercased() })
         var added: [String] = []
-        for tag in tags where seen.insert(tag).inserted { added.append(tag) }
+        for tag in tags where seen.insert(tag.lowercased()).inserted { added.append(tag) }
         guard !added.isEmpty else { return [] }
         var values = URLResourceValues()
         values.tagNames = existing + added

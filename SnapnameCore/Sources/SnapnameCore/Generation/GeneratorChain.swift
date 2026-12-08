@@ -68,9 +68,12 @@ public struct ProviderSettings: Codable, Sendable, Equatable {
 }
 
 extension GeneratorChain {
+    static let maxTimeoutSeconds: Double = 120
+
     public static func make(_ s: ProviderSettings) -> GeneratorChain {
         // Duration.seconds traps on NaN/infinity; fall back to the default for unusable values.
-        let timeoutSeconds = s.timeoutSeconds.isFinite && s.timeoutSeconds > 0 ? s.timeoutSeconds : ProviderSettings().timeoutSeconds
+        let timeoutSeconds = s.timeoutSeconds.isFinite && s.timeoutSeconds > 0
+            ? min(s.timeoutSeconds, maxTimeoutSeconds) : ProviderSettings().timeoutSeconds
         let generators: [any NameGenerator]
         switch s.provider {
         case .ollama:

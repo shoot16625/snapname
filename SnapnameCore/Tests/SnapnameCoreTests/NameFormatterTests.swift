@@ -75,4 +75,10 @@ final class NameFormatterTests: XCTestCase {
         let colon = NameFormatter(options: NameOptions(timestampFormat: "HH:mm"), timeZone: tokyo)
         XCTAssertEqual(colon.baseName(for: .init(slug: "a", slugLocalized: nil, keywords: []), capturedAt: date, pathExtension: "png"), "1432_a")
     }
+
+    func testTagsDropControlCharactersAndCapLength() {
+        let formatter = NameFormatter(options: NameOptions(), timeZone: tokyo)
+        let tags = formatter.tags(for: NameSuggestion(slug: "a", keywords: ["a\nb", String(repeating: "x", count: 200), "\u{7}"]))
+        XCTAssertEqual(tags, ["ab", String(repeating: "x", count: 40)])
+    }
 }

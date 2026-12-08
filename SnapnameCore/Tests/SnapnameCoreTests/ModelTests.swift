@@ -22,4 +22,12 @@ final class ModelTests: XCTestCase {
         let s = NameSuggestion(slug: "slack-error", slugLocalized: "スラックのエラー", keywords: ["slack", "エラー"])
         XCTAssertEqual(try JSONDecoder().decode(NameSuggestion.self, from: JSONEncoder().encode(s)), s)
     }
+
+    func testRenameRecordDoesNotPersistWarnings() throws {
+        let u = URL(fileURLWithPath: "/tmp/a.png")
+        let rec = RenameRecord(id: UUID(), originalURL: u, renamedURL: u, addedTags: ["x"], date: Date(timeIntervalSince1970: 0), warnings: [.tagsFailed])
+        let data = try JSONEncoder().encode(rec)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("warnings"))
+        XCTAssertEqual(try JSONDecoder().decode(RenameRecord.self, from: data).warnings, [])
+    }
 }

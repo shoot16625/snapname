@@ -71,4 +71,10 @@ final class GeneratorChainTests: XCTestCase {
         let s = try await FoundationModelsGenerator().suggest(for: a, imageURL: img)
         XCTAssertFalse(Slug.ascii(s.slug).isEmpty)
     }
+
+    func testHugeTimeoutIsCapped() async {
+        var s = ProviderSettings(provider: .keywords); s.timeoutSeconds = 1e30
+        let (n, used) = await GeneratorChain.make(s).suggest(for: a, imageURL: img)
+        XCTAssertFalse(n.slug.isEmpty); XCTAssertEqual(used, "keywords")
+    }
 }

@@ -82,7 +82,8 @@ public struct Snapnamer: Sendable {
         if !force, FileTagger.isProcessed(url) { throw SnapnameError.alreadyProcessed }
 
         // Mark first: the xattr travels with the rename, so the renamed file is never visible unmarked.
-        try? FileTagger.markProcessed(url)
+        var warnings: [SnapnameWarning] = []
+        do { try FileTagger.markProcessed(url) } catch { warnings.append(.markFailed) }
         let renamed: URL
         do {
             renamed = try SafeRenamer.rename(url, toBaseName: plan.baseName, pathExtension: plan.pathExtension)
@@ -93,12 +94,13 @@ public struct Snapnamer: Sendable {
         }
 
         // The name is primary; tag failures never undo the rename.
-        let added = (try? FileTagger.addTags(plan.tags, to: renamed)) ?? []
+        var added: [String] = []
+        do { added = try FileTagger.addTags(plan.tags, to: renamed) } catch { warnings.append(.tagsFailed) }
         if writeSpotlightKeywords, !plan.tags.isEmpty {
-            try? FileTagger.writeSpotlightKeywords(plan.tags, to: renamed)
+            do { try FileTagger.writeSpotlightKeywords(plan.tags, to: renamed) } catch { warnings.append(.keywordsFailed) }
         }
 
-        return RenameRecord(id: UUID(), originalURL: url, renamedURL: renamed, addedTags: added, date: Date())
+        return RenameRecord(id: UUID(), originalURL: url, renamedURL: renamed, addedTags: added, date: Date(), warnings: warnings)
     }
 
     private static func creationDate(of url: URL) -> Date? {

@@ -2,6 +2,7 @@ import Foundation
 
 public struct NameFormatter: Sendable {
     public static let maxTags = 8
+    public static let maxTagLength = 40
 
     private let options: NameOptions
     private let timeZone: TimeZone
@@ -30,7 +31,9 @@ public struct NameFormatter: Sendable {
         var seen = Set<String>()
         var result: [String] = []
         for keyword in suggestion.keywords {
-            let tag = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+            var scalars = String.UnicodeScalarView()
+            scalars.append(contentsOf: keyword.unicodeScalars.filter { $0.properties.generalCategory != .control })
+            let tag = String(String(scalars).trimmingCharacters(in: .whitespaces).prefix(Self.maxTagLength))
             if tag.isEmpty { continue }
             if options.language == .english, !tag.unicodeScalars.allSatisfy(\.isASCII) { continue }
             guard seen.insert(tag.lowercased()).inserted else { continue }
