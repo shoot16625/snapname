@@ -50,11 +50,13 @@ public struct FoundationModelsGenerator: NameGenerator {
     }
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
-        // A photo is shown to the model itself: it rarely has text, and what it shows is the name.
-        let showImage = analysis.isPhoto && Self.canSeeImages && OllamaGenerator.isImage(imageURL)
+        // A photo, or a screenshot with little text, is shown to the model itself: what it shows is the name.
+        let showImage = Prompt.wantsImage(analysis) && Self.canSeeImages && OllamaGenerator.isImage(imageURL)
         guard showImage || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         let session = LanguageModelSession(instructions: Prompt.instructions(for: language, photo: analysis.isPhoto))
-        let input = Self.prompt(Prompt.input(for: analysis), image: showImage ? imageURL : nil)
+        var text = Prompt.input(for: analysis)
+        if showImage && !analysis.isPhoto { text += "\n" + Prompt.sparseScreenshotNote }
+        let input = Self.prompt(text, image: showImage ? imageURL : nil)
         // Greedy decoding: the same screen gets the same name.
         let options = GenerationOptions(samplingMode: .greedy)
         if language == .bilingual {

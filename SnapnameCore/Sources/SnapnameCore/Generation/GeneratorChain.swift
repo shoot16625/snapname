@@ -35,13 +35,13 @@ public struct GeneratorChain: Sendable {
         return (n, fallback.name)
     }
 
-    /// A model that looks at a photo needs longer, the first time above all (about 3 s seen on device).
+    /// A model that looks at the image needs longer, the first time above all (about 3 s seen on device).
     static let photoTimeout: Duration = .seconds(15)
 
     private func raceWithTimeout(_ analysis: ImageAnalysis, _ imageURL: URL) async -> (NameSuggestion, usedGenerator: String)? {
         guard !generators.isEmpty else { return nil }
         let generators = generators, trace = trace
-        let timeout = analysis.isPhoto ? max(timeout, Self.photoTimeout) : timeout
+        let timeout = Prompt.wantsImage(analysis) ? max(timeout, Self.photoTimeout) : timeout
         let heading = ScreenHeading.find(in: analysis.textLines)
         return await withTaskGroup(of: (NameSuggestion, String)?.self) { group in
             group.addTask {

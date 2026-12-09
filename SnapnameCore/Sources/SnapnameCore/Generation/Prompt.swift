@@ -101,6 +101,21 @@ enum Prompt {
 
     static let minReadableCharacters = 3
 
+    /// Whether a model that can see should be shown the image: a photo, or a screenshot with too little
+    /// text to name it from (a diagram, a chart, a game, a photo on screen).
+    static func wantsImage(_ analysis: ImageAnalysis) -> Bool {
+        analysis.isPhoto
+            || analysis.recognizedText.filter { $0.isLetter || $0.isNumber }.count < sparseTextCharacters
+    }
+
+    static let sparseTextCharacters = 40
+
+    /// Added to a screenshot's input when its image is attached.
+    static let sparseScreenshotNote = """
+        The screenshot image is attached. It has little text, so name it from what the image shows \
+        (a diagram, chart, illustration, photo or scene), using the text above where it helps.
+        """
+
     /// Every capture is classified as a screenshot, so that label only invites the model to say so.
     private static func usefulLabels(_ labels: [String]) -> [String] {
         labels.filter { $0.lowercased() != "screenshot" }

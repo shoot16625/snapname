@@ -2,7 +2,8 @@ import XCTest
 @testable import SnapnameCore
 
 final class GeneratorChainTests: XCTestCase {
-    let a = ImageAnalysis(recognizedText: "Deploy error", labels: [], appName: "Slack")
+    // Enough text to be named from the text, so it gets the plain timeout (a sparse one is shown to the model).
+    let a = ImageAnalysis(recognizedText: "Deploy error in #release: staging build failed on main", labels: [], appName: "Slack")
     let img = URL(fileURLWithPath: "/dev/null")
     struct Boom: Error {}
 

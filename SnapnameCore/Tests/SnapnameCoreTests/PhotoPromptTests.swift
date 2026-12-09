@@ -39,10 +39,36 @@ final class PhotoPromptTests: XCTestCase {
         let slow = MockGenerator(name: "slow", result: .success(.init(slug: "wine-bar")), delay: .milliseconds(500))
         let chain = GeneratorChain(generators: [slow], timeout: .milliseconds(200))
         let img = URL(fileURLWithPath: "/dev/null")
-        let (_, screenshotUsed) = await chain.suggest(for: ImageAnalysis(recognizedText: "Deploy", labels: []), imageURL: img)
+        let wordy = ImageAnalysis(recognizedText: String(repeating: "Deploy failed on main ", count: 3), labels: [])
+        let (_, screenshotUsed) = await chain.suggest(for: wordy, imageURL: img)
         XCTAssertEqual(screenshotUsed, "keywords")
         let (s, photoUsed) = await chain.suggest(for: photo, imageURL: img)
         XCTAssertEqual(photoUsed, "slow")
         XCTAssertEqual(s.slug, "wine-bar")
+    }
+
+    // A screenshot with little text is shown to the model too, so it gets the longer timeout as well.
+    func testScreenshotWithLittleTextGetsTheLongerTimeout() async {
+        let slow = MockGenerator(name: "slow", result: .success(.init(slug: "diagram")), delay: .milliseconds(500))
+        let chain = GeneratorChain(generators: [slow], timeout: .milliseconds(200))
+        let (_, used) = await chain.suggest(
+            for: ImageAnalysis(recognizedText: "Deploy", labels: []), imageURL: URL(fileURLWithPath: "/dev/null"))
+        XCTAssertEqual(used, "slow")
+    }
+}
+
+final class WantsImageTests: XCTestCase {
+    func testPhotoWantsTheImage() {
+        XCTAssertTrue(Prompt.wantsImage(ImageAnalysis(recognizedText: String(repeating: "wine list ", count: 20), labels: [], isPhoto: true)))
+    }
+
+    func testScreenshotWithLittleTextWantsTheImage() {
+        XCTAssertTrue(Prompt.wantsImage(ImageAnalysis(recognizedText: "", labels: [])))
+        XCTAssertTrue(Prompt.wantsImage(ImageAnalysis(recognizedText: "Q3 売上 推移", labels: [])))
+    }
+
+    func testScreenshotWithEnoughTextIsNamedFromTheText() {
+        let text = "Pull request #42: Fix the deploy script so staging builds pass"
+        XCTAssertFalse(Prompt.wantsImage(ImageAnalysis(recognizedText: text, labels: [])))
     }
 }
