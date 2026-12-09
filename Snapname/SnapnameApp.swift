@@ -25,6 +25,12 @@ struct SnapnameApp: App {
             OnboardingView(model: model)
         }
         .windowResizability(.contentSize)
+        // SwiftUI would open this window at every launch (and restore it after a quit), behind other
+        // apps since a menu bar app is never active; it then surfaced when the settings window closed.
+        // OnboardingLauncher opens it only while onboarding is unfinished.
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .windowLevel(.floating)
         Settings {
             SettingsView(model: model)
         }
