@@ -37,6 +37,14 @@ make run    # builds and opens the app
 
 The Team ID and App Group ID are not stored in the repository. Provide them as the environment variables `SNAPNAME_TEAM_ID` and `SNAPNAME_APP_GROUP_ID`, or copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (ignored by git) and edit it. Without them the app is signed ad hoc. A `make app` build has no application-groups entitlement, so it keeps its settings in its own Application Support folder; the release build (`make release`) has it and shares `settings.json` with the CLI through the App Group.
 
+### Camera photos
+
+Turn on "カメラの写真も対象にする" in Settings to name camera photos too, such as an iPhone's `IMG_1234.HEIC` sent by AirDrop (AirDrop puts them in Downloads, so watch that folder). A file counts as a camera photo when its metadata names the camera; screenshots are never treated as photos. A photo is named from what it shows, at the time it was taken, with the place in between: `2026-11-28_2015_ebisu_wine-glasses-counter.jpg`.
+
+- Apple Intelligence looks at the photo itself on macOS 27 and later. On macOS 26 it only gets the image classifier's labels, so names are vaguer; Ollama or LM Studio with a vision model and "send the image" also see the photo.
+- The place comes from the photo's GPS through Apple's map service, so the coordinates leave the Mac. Turn off "撮影場所を名前に入れる" (or pass `--no-place` to the CLI) to keep everything on the Mac.
+- Movies from the camera are not renamed.
+
 ### Verified by hand (first live run, 2026-12-08)
 
 macOS 27, Apple Intelligence on, screenshots saved to `~/Pictures` without the floating thumbnail, app built with `make app` (ad-hoc signed).
@@ -65,7 +73,7 @@ snapname suggest [--json] <file>               # print the new name without rena
 snapname rename [--force] [--dry-run] <file>...  # rename and tag each file
 ```
 
-Shared options: `--provider apple|ollama|lmstudio|keywords` (default `apple`), `--lang english|localized|bilingual` (default `bilingual`), `--ollama-url` (default `http://localhost:11434`), `--lmstudio-url` (default `http://localhost:1234`; start LM Studio's local server first), `--model` (the Ollama or LM Studio model, whichever is the provider), `--send-image` (send the image to Ollama or LM Studio; off by default), `--no-timestamp`, `--max-length <n>` (default 60), `--timeout <seconds>` (default 4), `--debug` (print the prompt, each generator's answer and whether it was used to stderr; the app does the same when launched with `SNAPNAME_DEBUG=1`).
+Shared options: `--provider apple|ollama|lmstudio|keywords` (default `apple`), `--lang english|localized|bilingual` (default `bilingual`), `--ollama-url` (default `http://localhost:11434`), `--lmstudio-url` (default `http://localhost:1234`; start LM Studio's local server first), `--model` (the Ollama or LM Studio model, whichever is the provider), `--send-image` (send the image to Ollama or LM Studio; off by default), `--no-timestamp`, `--no-place` (leave a camera photo's place out of its name), `--max-length <n>` (default 60), `--timeout <seconds>` (default 4), `--debug` (print the prompt, each generator's answer and whether it was used to stderr; the app does the same when launched with `SNAPNAME_DEBUG=1`).
 
 `rename` prints `old -> new` per file, reports failures on stderr and exits 1 if any file failed.
 

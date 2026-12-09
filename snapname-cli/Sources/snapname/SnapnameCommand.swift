@@ -24,6 +24,9 @@ struct CommonOptions: ParsableArguments {
     @Flag(name: .customLong("send-image"), help: "Send the image itself to Ollama or LM Studio (default: text only).")
     var sendImage = false
 
+    @Flag(name: .customLong("no-place"), help: "Leave a camera photo's shooting place out of its name (no map lookup).")
+    var noPlace = false
+
     @Flag(name: .customLong("no-timestamp"), help: "Leave the date and time out of the name.")
     var noTimestamp = false
 
@@ -80,6 +83,7 @@ struct CommonOptions: ParsableArguments {
         if let timeout { s.provider.timeoutSeconds = timeout }
         if let lang { s.naming.language = lang }
         if noTimestamp { s.naming.includeTimestamp = false }
+        if noPlace { s.includePlace = false }
         if let maxLength { s.naming.maxLength = maxLength }
         return s
     }
@@ -105,7 +109,9 @@ struct CommonOptions: ParsableArguments {
         if let warning = remoteWarning(for: settings) { printError(warning) }
         // GeneratorChain traces to stderr when this is set.
         if debug { setenv("SNAPNAME_DEBUG", "1", 1) }
-        return Snapnamer(chain: .make(settings.provider, language: settings.naming.language), options: settings.naming)
+        return Snapnamer(
+            chain: .make(settings.provider, language: settings.naming.language), options: settings.naming,
+            placeLookup: settings.includePlace ? MapKitPlaceLookup() : nil)
     }
 }
 

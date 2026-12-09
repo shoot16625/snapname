@@ -93,7 +93,7 @@ final class AppModel {
         for watch in watches.values {
             let pipeline = watch.pipeline
             let snapnamer = Self.snapnamer(for: new)
-            let filter = CaptureFilter(includeScreenRecordings: new.includeScreenRecordings)
+            let filter = CaptureFilter(includeScreenRecordings: new.includeScreenRecordings, includePhotos: new.includePhotos)
             Task { await pipeline.update(snapnamer: snapnamer, filter: filter) }
         }
     }
@@ -221,7 +221,9 @@ final class AppModel {
     }
 
     private static func snapnamer(for settings: SnapnameSettings) -> Snapnamer {
-        Snapnamer(chain: .make(settings.provider, language: settings.naming.language), options: settings.naming)
+        Snapnamer(
+            chain: .make(settings.provider, language: settings.naming.language), options: settings.naming,
+            placeLookup: settings.includePlace ? MapKitPlaceLookup() : nil)
     }
 
     private static func exists(_ url: URL) -> Bool {
@@ -247,7 +249,8 @@ final class AppModel {
             folder: folder,
             source: FolderWatcher(folder: folder),
             snapnamer: Self.snapnamer(for: settings),
-            filter: CaptureFilter(includeScreenRecordings: settings.includeScreenRecordings),
+            filter: CaptureFilter(
+                includeScreenRecordings: settings.includeScreenRecordings, includePhotos: settings.includePhotos),
             history: history,
             appName: { [frontmost] date in frontmost.name(at: date) }
         )

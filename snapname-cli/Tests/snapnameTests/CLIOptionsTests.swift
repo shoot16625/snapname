@@ -136,4 +136,9 @@ final class RemoteWarningTests: XCTestCase {
         let local = try CommonOptions.parse(["--provider", "lmstudio"])
         XCTAssertNil(local.remoteWarning(for: local.resolve(base: SnapnameSettings())))
     }
+
+    func testNoPlaceTurnsThePlaceOff() throws {
+        XCTAssertTrue(try CommonOptions.parse([]).resolve(base: SnapnameSettings()).includePlace)
+        XCTAssertFalse(try CommonOptions.parse(["--no-place"]).resolve(base: SnapnameSettings()).includePlace)
+    }
 }

@@ -37,6 +37,14 @@ make run    # ビルドしてアプリを開く
 
 Team ID と App Group ID はリポジトリに入れていません。環境変数 `SNAPNAME_TEAM_ID` と `SNAPNAME_APP_GROUP_ID` で渡すか、`Config/Local.xcconfig.example` を `Config/Local.xcconfig`（git の管理外）にコピーして書き換えてください。どちらもなければ、アプリはその場の署名（ad hoc）になります。`make app` のビルドには App Group の権限がないので、設定はアプリ自身の Application Support フォルダに置きます。リリース用のビルド（`make release`）には権限があり、App Group を通して `settings.json` を CLI と共有します。
 
+### カメラの写真
+
+設定で「カメラの写真も対象にする」をオンにすると、iPhone から AirDrop した `IMG_1234.HEIC` のようなカメラの写真にも名前を付けます。AirDrop の写真は「ダウンロード」フォルダに届くので、そのフォルダを監視対象に加えてください。メタデータにカメラの情報がある画像を写真として扱います。スクリーンショットが写真として扱われることはありません。写真は写っている内容から名前を付け、日時には撮影日時を使い、その間に撮影場所を入れます（例：`2026-11-28_2015_ebisu_wine-glasses-counter.jpg`）。
+
+- Apple Intelligence が写真そのものを見るのは macOS 27 以降です。macOS 26 では画像分類のラベルしか渡せないので、名前が大まかになります。Ollama や LM Studio でも、画像に対応したモデルで「画像も送信する」をオンにすれば写真を見ます。
+- 撮影場所は、写真の GPS 情報を Apple の地図サービスに送って調べます。位置情報を Mac の外に出したくない場合は、「撮影場所を名前に入れる」をオフにしてください（CLI では `--no-place`）。
+- カメラで撮った動画は名前を変えません。
+
 ### 手で確かめたこと（最初の実機での確認、2026-12-08）
 
 macOS 27、Apple Intelligence はオン、スクリーンショットはフローティングサムネールなしで `~/Pictures` に保存、アプリは `make app` でビルド（ad hoc 署名）。
@@ -65,7 +73,7 @@ snapname suggest [--json] <file>               # 名前は変えずに、付け�
 snapname rename [--force] [--dry-run] <file>...  # 各ファイルの名前を変えてタグを付ける
 ```
 
-共通のオプション: `--provider apple|ollama|lmstudio|keywords`（既定は `apple`）、`--lang english|localized|bilingual`（既定は `bilingual`）、`--ollama-url`（既定は `http://localhost:11434`）、`--lmstudio-url`（既定は `http://localhost:1234`。先に LM Studio のローカルサーバーを起動しておく）、`--model`（Ollama か LM Studio のうち、選んでいる方のモデル名）、`--send-image`（画像も Ollama か LM Studio に送る。既定はオフ）、`--no-timestamp`、`--max-length <n>`（既定は 60）、`--timeout <秒>`（既定は 4）、`--debug`（プロンプト、各生成手段の答え、それを使ったかどうかを標準エラーに出す。アプリも `SNAPNAME_DEBUG=1` を付けて起動すると同じものを出す）。
+共通のオプション: `--provider apple|ollama|lmstudio|keywords`（既定は `apple`）、`--lang english|localized|bilingual`（既定は `bilingual`）、`--ollama-url`（既定は `http://localhost:11434`）、`--lmstudio-url`（既定は `http://localhost:1234`。先に LM Studio のローカルサーバーを起動しておく）、`--model`（Ollama か LM Studio のうち、選んでいる方のモデル名）、`--send-image`（画像も Ollama か LM Studio に送る。既定はオフ）、`--no-timestamp`、`--no-place`（カメラの写真の名前に撮影場所を入れない）、`--max-length <n>`（既定は 60）、`--timeout <秒>`（既定は 4）、`--debug`（プロンプト、各生成手段の答え、それを使ったかどうかを標準エラーに出す。アプリも `SNAPNAME_DEBUG=1` を付けて起動すると同じものを出す）。
 
 `rename` はファイルごとに `old -> new` を出し、失敗は標準エラーに出し、1 件でも失敗すると終了コード 1 で終わります。
 

@@ -88,6 +88,19 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Toggle("画面収録も対象にする", isOn: $draft.includeScreenRecordings)
+                Toggle("カメラの写真も対象にする", isOn: $draft.includePhotos)
+                Text("iPhone から AirDrop した写真などに、写っている内容から名前を付けます。AirDrop の写真は「ダウンロード」フォルダに届きます。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if draft.includePhotos {
+                    Toggle("撮影場所を名前に入れる", isOn: $draft.includePlace)
+                        .padding(.leading, 20)
+                    Text("写真の位置情報を Apple の地図サービスに送って、地名を調べます。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 20)
+                }
             }
             Section("起動") {
                 Toggle("ログイン時に起動", isOn: loginBinding)
