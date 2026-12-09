@@ -20,25 +20,31 @@ public struct Snapnamer: Sendable {
     private let options: NameOptions
     private let timeZone: TimeZone
     private let writeSpotlightKeywords: Bool
+    private let placeLookup: (any PlaceLookup)?
 
+    /// `placeLookup`: how a photo's place is found; `nil` leaves the place out of the name.
     public init(
         analyzer: any ImageAnalyzer = VisionAnalyzer(),
         chain: GeneratorChain,
         options: NameOptions,
         timeZone: TimeZone = .current,
-        writeSpotlightKeywords: Bool = true
+        writeSpotlightKeywords: Bool = true,
+        placeLookup: (any PlaceLookup)? = MapKitPlaceLookup()
     ) {
         self.analyzer = analyzer
         self.chain = chain
         self.options = options
         self.timeZone = timeZone
         self.writeSpotlightKeywords = writeSpotlightKeywords
+        self.placeLookup = placeLookup
     }
 
     /// Decides the new name and tags without touching the file.
     public func plan(fileAt url: URL, appName: String?, capturedAt: Date? = nil) async throws -> NamePlan {
         guard FileManager.default.fileExists(atPath: url.path) else { throw SnapnameError.fileMissing }
-        let date = capturedAt ?? Self.creationDate(of: url) ?? Date()
+        let photo = PhotoMetadata.read(url, timeZone: timeZone)
+        // A photo is named for when it was taken, not when it reached this Mac.
+        let date = photo?.takenAt ?? capturedAt ?? Self.creationDate(of: url) ?? Date()
 
         var analysis: ImageAnalysis
         do {
@@ -46,24 +52,38 @@ public struct Snapnamer: Sendable {
         } catch where !FileManager.default.fileExists(atPath: url.path) {
             throw SnapnameError.fileMissing
         }
-        analysis.appName = appName
+        var place: String?
+        if let photo {
+            // The frontmost app says nothing about a photo taken elsewhere.
+            analysis.appName = nil
+            analysis.isPhoto = true
+            if let placeLookup, let lat = photo.latitude, let lon = photo.longitude {
+                place = await placeLookup.place(latitude: lat, longitude: lon, language: options.language)
+                analysis.place = place
+            }
+        } else {
+            analysis.appName = appName
+        }
 
-        let (suggestion, used) = await chain.suggest(for: analysis, imageURL: url)
+        var (suggestion, used) = await chain.suggest(for: analysis, imageURL: url)
+        // Models put the place in the subject too, though told not to.
+        if let place { suggestion.slug = NameCheck.dropPlace(suggestion.slug, place: place) }
         let formatter = NameFormatter(options: options, timeZone: timeZone)
         let ext = url.pathExtension
 
         var suggestionUsed = suggestion
         var generator = used
-        var base = formatter.baseName(for: suggestion, capturedAt: date, pathExtension: ext)
+        var base = formatter.baseName(for: suggestion, capturedAt: date, pathExtension: ext, place: place)
         if base == nil {
             let keyword = KeywordGenerator()
             if let s = try? await keyword.suggest(for: analysis, imageURL: url) {
                 suggestionUsed = s
                 generator = keyword.name
-                base = formatter.baseName(for: s, capturedAt: date, pathExtension: ext)
+                base = formatter.baseName(for: s, capturedAt: date, pathExtension: ext, place: place)
             }
         }
         guard let base else { throw SnapnameError.noName }
+        if let place { suggestionUsed.keywords.insert(place, at: 0) }
         return NamePlan(
             fileName: ext.isEmpty ? base : "\(base).\(ext)",
             baseName: base,

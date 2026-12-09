@@ -14,14 +14,18 @@ public struct NameFormatter: Sendable {
 
     /// 拡張子なしの名前。`.{拡張子}` の分を差し引いて maxLength に収める。
     /// slug が空、または収める余地がなければ nil。
-    public func baseName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String) -> String? {
-        build(for: suggestion, capturedAt: capturedAt, reserved: Self.suffix(pathExtension).count)
+    /// `place` (where a photo was taken) goes between the timestamp and the slug, when there is room for it.
+    public func baseName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String, place: String? = nil) -> String? {
+        build(for: suggestion, capturedAt: capturedAt, reserved: Self.suffix(pathExtension).count, place: place)
     }
 
-    public func fileName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String) -> String? {
-        baseName(for: suggestion, capturedAt: capturedAt, pathExtension: pathExtension)
+    public func fileName(for suggestion: NameSuggestion, capturedAt: Date, pathExtension: String, place: String? = nil) -> String? {
+        baseName(for: suggestion, capturedAt: capturedAt, pathExtension: pathExtension, place: place)
             .map { $0 + Self.suffix(pathExtension) }
     }
+
+    /// The subject keeps at least this many characters; a place that would leave less is dropped.
+    static let minSubjectLengthWithPlace = 8
 
     /// 日時の部分。設定画面の見本もこれを使う。
     public static func timestamp(format: String, at date: Date, timeZone: TimeZone = .current) -> String {
@@ -52,7 +56,7 @@ public struct NameFormatter: Sendable {
         return result
     }
 
-    private func build(for suggestion: NameSuggestion, capturedAt: Date, reserved: Int) -> String? {
+    private func build(for suggestion: NameSuggestion, capturedAt: Date, reserved: Int, place: String?) -> String? {
         let slug = resolvedSlug(for: suggestion)
         guard !slug.isEmpty else { return nil }
 
@@ -62,11 +66,20 @@ public struct NameFormatter: Sendable {
             prefix = stamp + "_"
         }
 
+        if let place = place.map(placeSlug), !place.isEmpty {
+            let room = options.maxLength - prefix.count - reserved - place.count - 1
+            if room >= min(slug.count, Self.minSubjectLengthWithPlace) { prefix += place + "_" }
+        }
+
         let budget = options.maxLength - prefix.count - reserved
         guard budget >= 1 else { return nil }
         let truncated = Self.truncate(slug, to: budget)
         guard !truncated.isEmpty else { return nil }
         return prefix + truncated
+    }
+
+    private func placeSlug(_ place: String) -> String {
+        options.language == .localized ? Slug.localized(place) : Slug.ascii(place)
     }
 
     private func resolvedSlug(for suggestion: NameSuggestion) -> String {

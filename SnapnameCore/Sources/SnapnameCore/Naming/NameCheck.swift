@@ -6,6 +6,14 @@ public enum NameCheck {
 
     private static let stopWords: Set<String> = ["the", "and", "for", "with", "from", "your", "you", "our", "this", "that"]
 
+    /// The slug without the words of `place` (it already has its own part of a photo's name);
+    /// the slug unchanged if nothing else would be left.
+    public static func dropPlace(_ slug: String, place: String) -> String {
+        let placeWords = Set(Slug.ascii(place).split(separator: "-"))
+        let kept = slug.split(separator: "-").filter { !placeWords.contains($0) }
+        return kept.isEmpty ? slug : kept.joined(separator: "-")
+    }
+
     /// The slug without filler words; the slug unchanged if nothing else would be left.
     public static func dropFiller(_ slug: String) -> String {
         let kept = slug.split(separator: "-").filter { !filler.contains(String($0)) }
