@@ -45,7 +45,7 @@ public struct LMStudioGenerator: NameGenerator {
         let body: [String: Any] = [
             "model": model,
             "messages": [
-                ["role": "system", "content": Prompt.instructions(for: language)],
+                ["role": "system", "content": Prompt.instructions(for: language, photo: analysis.isPhoto)],
                 ["role": "user", "content": userContent],
             ],
             "stream": false,

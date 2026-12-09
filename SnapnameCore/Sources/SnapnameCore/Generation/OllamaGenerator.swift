@@ -77,7 +77,7 @@ public struct OllamaGenerator: NameGenerator {
         guard image != nil || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         var body: [String: Any] = [
             "model": model,
-            "system": Prompt.instructions(for: language),
+            "system": Prompt.instructions(for: language, photo: analysis.isPhoto),
             "prompt": Prompt.input(for: analysis),
             "stream": false,
             "think": false,

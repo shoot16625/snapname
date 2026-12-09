@@ -43,10 +43,18 @@ public struct FoundationModelsGenerator: NameGenerator {
         LanguageModelSession(instructions: Prompt.instructions(for: language)).prewarm()
     }
 
+    /// Whether the on-device model can be shown a picture (macOS 27 and later, on models with vision).
+    public static var canSeeImages: Bool {
+        guard #available(macOS 27.0, *) else { return false }
+        return isAvailable && SystemLanguageModel.default.capabilities.contains(.vision)
+    }
+
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
-        guard Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
-        let session = LanguageModelSession(instructions: Prompt.instructions(for: language))
-        let input = Prompt.input(for: analysis)
+        // A photo is shown to the model itself: it rarely has text, and what it shows is the name.
+        let showImage = analysis.isPhoto && Self.canSeeImages && OllamaGenerator.isImage(imageURL)
+        guard showImage || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
+        let session = LanguageModelSession(instructions: Prompt.instructions(for: language, photo: analysis.isPhoto))
+        let input = Self.prompt(Prompt.input(for: analysis), image: showImage ? imageURL : nil)
         // Greedy decoding: the same screen gets the same name.
         let options = GenerationOptions(samplingMode: .greedy)
         if language == .bilingual {
@@ -57,5 +65,15 @@ public struct FoundationModelsGenerator: NameGenerator {
         }
         let g = try await session.respond(to: input, generating: GeneratedName.self, options: options).content
         return NameSuggestion(slug: g.slug, slugLocalized: g.slugLocalized, keywords: g.keywords)
+    }
+
+    private static func prompt(_ text: String, image: URL?) -> FoundationModels.Prompt {
+        if #available(macOS 27.0, *), let image {
+            return FoundationModels.Prompt {
+                text
+                Attachment(imageURL: image)
+            }
+        }
+        return FoundationModels.Prompt(text)
     }
 }

@@ -3,8 +3,9 @@ import Foundation
 enum Prompt {
     /// The system instructions. The keyword fields asked for depend on the language setting:
     /// A (english) one English list, B (localized) one mixed list, C (bilingual) separate English and Japanese lists.
-    static func instructions(for language: NameLanguage) -> String {
-        """
+    static func instructions(for language: NameLanguage, photo: Bool = false) -> String {
+        if photo { return photoInstructions(for: language) }
+        return """
         You name screenshots and screen recordings from the text read on screen. Reply with:
         - slug: 2 to 6 lowercase English words joined by hyphens: start slug with the concrete subject
         (the specific product, service, site, app or tool shown, spelled as on screen),
@@ -28,6 +29,24 @@ enum Prompt {
         - Never put a web browser's name (such as Chrome, Safari, Firefox or Edge) in slug or keywords,
         unless the screen itself is about the browser.
         - Never include dates or the word "screenshot".
+        """
+    }
+
+    /// For a camera photo, which usually has no text: the model sees the image (when it can) and names what it shows.
+    private static func photoInstructions(for language: NameLanguage) -> String {
+        """
+        You name photos taken with a camera from what they show. Reply with:
+        - slug: 2 to 6 lowercase English words joined by hyphens: the main subject first
+        (the scene, kind of place, main objects or activity), most specific first.
+        - slugLocalized: a short name in Japanese for the same subject.
+        \(keywordInstructions(for: language))
+        Rules:
+        - Be concrete: "ramen-counter" or "wine-bar-shelves", not "food" or "indoor-scene".
+        - Use any text visible in the photo (a sign, a label, a title) when it names the subject.
+        - Labels are hints from an image classifier; they may be vague or wrong.
+        - Never put the place name, the camera, the phone, dates or the words photo, image or picture in slug;
+        the place is added to the file name separately.
+        - Never make up a name, brand or title that is not visible.
         """
     }
 
@@ -77,6 +96,7 @@ enum Prompt {
     static func hasSomethingToRead(_ analysis: ImageAnalysis) -> Bool {
         let readable = analysis.recognizedText.filter { $0.isLetter || $0.isNumber }.count
         return readable >= minReadableCharacters || !usefulLabels(analysis.labels).isEmpty
+            || (analysis.isPhoto && !(analysis.place ?? "").isEmpty)
     }
 
     static let minReadableCharacters = 3
@@ -87,6 +107,7 @@ enum Prompt {
     }
 
     static func input(for analysis: ImageAnalysis) -> String {
+        if analysis.isPhoto { return photoInput(for: analysis) }
         var parts: [String] = []
         if let app = appHint(for: analysis.appName) { parts.append("Frontmost app (hint only): \(app)") }
         if analysis.isScreenRecording {
@@ -101,6 +122,17 @@ enum Prompt {
         }
         let text = String(analysis.recognizedText.prefix(2000))
         parts.append(text.isEmpty ? "Text on screen: (none recognized)" : "Text on screen:\n\(text)")
+        return parts.joined(separator: "\n")
+    }
+
+    /// A photo's input: no frontmost app (it says nothing about a photo taken elsewhere) and no screen heading.
+    private static func photoInput(for analysis: ImageAnalysis) -> String {
+        var parts = ["Source: a camera photo"]
+        if let place = analysis.place, !place.isEmpty { parts.append("Place: \(place)") }
+        let labels = usefulLabels(analysis.labels)
+        if !labels.isEmpty { parts.append("Labels: \(labels.joined(separator: ", "))") }
+        let text = String(analysis.recognizedText.prefix(2000))
+        if !text.isEmpty { parts.append("Text in the photo:\n\(text)") }
         return parts.joined(separator: "\n")
     }
 

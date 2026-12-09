@@ -20,15 +20,21 @@ public struct ImageAnalysis: Sendable, Equatable {
     public var isScreenRecording: Bool
     /// The lines of `recognizedText` with their size and position (a movie: those of its first frame).
     public var textLines: [TextLine]
+    /// A camera photo rather than a capture of the screen: named from what it shows, without the frontmost app.
+    public var isPhoto: Bool
+    /// Where a photo was taken, as a short place name.
+    public var place: String?
 
     public init(
         recognizedText: String, labels: [String], appName: String? = nil, isScreenRecording: Bool = false,
-        textLines: [TextLine] = []
+        textLines: [TextLine] = [], isPhoto: Bool = false, place: String? = nil
     ) {
         self.recognizedText = recognizedText
         self.labels = labels
         self.appName = appName
         self.isScreenRecording = isScreenRecording
         self.textLines = textLines
+        self.isPhoto = isPhoto
+        self.place = place
     }
 }
