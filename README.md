@@ -2,6 +2,8 @@
 
 English | [日本語](docs/README.ja.md)
 
+![snapname renames screenshots from what is on screen](docs/images/hero.png)
+
 snapname is a macOS app that renames screenshots based on their content, using on-device text recognition and image classification to suggest short, meaningful file names.
 
 ## Install
