@@ -7,3 +7,4 @@ DerivedData/
 build/
 Config/Local.xcconfig
 dist/
+docs/superpowers/
