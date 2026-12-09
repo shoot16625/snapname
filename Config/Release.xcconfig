@@ -1,1 +1,9 @@
 #include "Base.xcconfig"
+
+// Strip symbols and unused code at build time, not only when archiving: the direct edition is
+// built with `xcodebuild build`, which otherwise ships the full symbol table (about half the binary).
+// Crash reports still symbolicate from the dSYM.
+DEAD_CODE_STRIPPING = YES
+DEPLOYMENT_POSTPROCESSING = YES
+STRIP_INSTALLED_PRODUCT = YES
+STRIP_STYLE = all
