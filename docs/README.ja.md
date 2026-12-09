@@ -1,6 +1,6 @@
 # snapname
 
-[English](README.md) | 日本語
+[English](../README.md) | 日本語
 
 snapname は、スクリーンショットの名前を中身から付け直す macOS のアプリです。画面の文字の読み取りと画像の分類を Mac の中で行い、短く意味の分かるファイル名を付けます。
 
