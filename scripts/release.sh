@@ -73,6 +73,8 @@ CLI="$(swift build --package-path snapname-cli -c release --arch arm64 --show-bi
 step "Putting the CLI in the app and signing"
 mkdir -p "$APP/Contents/Helpers"
 cp "$CLI" "$APP/Contents/Helpers/snapname"
+# SwiftPM leaves the symbol table in: drop it (about half the file).
+strip -x "$APP/Contents/Helpers/snapname"
 codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP/Contents/Helpers/snapname"
 # Adding the CLI broke the app's seal: sign the app again with the entitlements it was built with.
 APP_ENTITLEMENTS="$(mktemp)"
