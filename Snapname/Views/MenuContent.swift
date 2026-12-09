@@ -31,11 +31,7 @@ private struct StatusHeader: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "text.viewfinder")
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.tint)
-                .frame(width: 34, height: 34)
-                .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            AppIconImage(size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text("snapname").font(.headline)
                 HStack(spacing: 5) {
@@ -353,5 +349,18 @@ private struct SectionTitle: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
+    }
+}
+
+/// The app's own icon. The image has the standard transparent margin around its rounded square.
+struct AppIconImage: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(nsImage: NSApplication.shared.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }

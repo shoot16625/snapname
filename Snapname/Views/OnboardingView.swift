@@ -14,7 +14,10 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("snapname へようこそ").font(.title.bold())
+            HStack(spacing: 14) {
+                AppIconImage(size: 64)
+                Text("snapname へようこそ").font(.title.bold())
+            }
 
             step("1. スクリーンショットの保存先を選択（必須）") {
                 Text("スクリーンショットの保存先フォルダを選択してください。保存先は ⌘⇧5 の「オプション」→「保存先」で確認できます。")
