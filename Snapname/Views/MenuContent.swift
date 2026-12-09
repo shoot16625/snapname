@@ -72,7 +72,7 @@ private struct RecentSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("最近の名前変更")
+            SectionTitle("履歴")
             if model.recent.isEmpty {
                 EmptyRecent()
             } else {
@@ -101,7 +101,7 @@ private struct EmptyRecent: View {
             Text("スクリーンショットを撮ると、ここに履歴が表示されます")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Text("⌘⇧4 でお試しください")
+            Text("⌘⇧4 で撮ってみてください")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

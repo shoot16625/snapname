@@ -40,7 +40,7 @@ struct OnboardingView: View {
                 }
             }
             step("3. ログイン時に起動") {
-                Toggle("ログイン時に起動", isOn: Binding(
+                Toggle("ログイン時に自動で起動する", isOn: Binding(
                     get: { loginOn },
                     set: { on in
                         loginError = nil

@@ -230,10 +230,10 @@ final class AppModel {
 
     private static func message(for error: Error) -> String {
         switch error {
-        case UndoError.originalNameTaken: "元の名前のファイルが既に存在します"
+        case UndoError.originalNameTaken: "元の名前のファイルがすでにあるため、元に戻せません"
         case UndoError.fileChanged, UndoError.renamedFileMissing: "ファイルが移動または変更されたため、元に戻せません"
         case RenameError.invalidName: "この名前は使用できません"
-        default: "操作を完了できませんでした"
+        default: "処理に失敗しました"
         }
     }
 

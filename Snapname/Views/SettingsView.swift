@@ -12,7 +12,7 @@ enum AppleIntelligenceStatus {
         case .available: "利用可能"
         case .unavailable(.deviceNotEligible): "この Mac は対応していません"
         case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence がオフです"
-        case .unavailable(.modelNotReady): "モデルを準備しています"
+        case .unavailable(.modelNotReady): "モデルを準備中です"
         case .unavailable: "現在は利用できません"
         }
     }
@@ -49,7 +49,7 @@ struct SettingsView: View {
                     Text("Apple Intelligence").tag(Provider.apple)
                     Text("Ollama").tag(Provider.ollama)
                     Text("LM Studio").tag(Provider.lmstudio)
-                    Text("LLM を使用しない").tag(Provider.keywords)
+                    Text("使用しない（キーワードのみ）").tag(Provider.keywords)
                 }
                 if draft.provider.provider == .apple {
                     LabeledContent("Apple Intelligence", value: AppleIntelligenceStatus.text)
@@ -59,7 +59,7 @@ struct SettingsView: View {
             Section("ファイル名の言語") {
                 Picker("言語", selection: $draft.naming.language) {
                     Text("英語のみ").tag(NameLanguage.english)
-                    Text("画面と同じ言語").tag(NameLanguage.localized)
+                    Text("画面に写っている言語").tag(NameLanguage.localized)
                     Text("英語（タグは日本語と英語）").tag(NameLanguage.bilingual)
                 }
             }
@@ -120,7 +120,7 @@ struct SettingsView: View {
             .focused($focus, equals: .url)
             .onSubmit(commitNow)
         if Self.parseURL(urlText) == nil {
-            Text("URL の形が正しくありません（例: \(ProviderSettings().server(for: draft.provider.provider).url.absoluteString)）。いまは \(effectiveURL.host ?? effectiveURL.absoluteString) を使っています")
+            Text("URL の形式が正しくありません（例: \(ProviderSettings().server(for: draft.provider.provider).url.absoluteString)）。現在は \(effectiveURL.host ?? effectiveURL.absoluteString) を使用しています")
                 .foregroundStyle(.red)
         }
         TextField("モデル名", text: $modelText)
@@ -130,7 +130,7 @@ struct SettingsView: View {
         Stepper("タイムアウト: \(Int(draft.provider.timeoutSeconds)) 秒",
                 value: $draft.provider.timeoutSeconds, in: 1...120, step: 1)
         if let host = remoteHost {
-            Text("画面のテキスト\(draft.provider.ollamaSendImage ? "（と画像）" : "")が \(host) に送信されます")
+            Text("画面の文字\(draft.provider.ollamaSendImage ? "と画像" : "")を \(host) に送信します")
                 .foregroundStyle(.red)
         }
     }
