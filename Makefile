@@ -10,4 +10,12 @@ app:
 run: app
 	open build/Build/Products/Debug/Snapname.app
 
-.PHONY: test cli app run
+# Direct-download edition: signed, notarized dist/Snapname.zip and dist/snapname.rb (see scripts/release.sh).
+release:
+	scripts/release.sh
+
+# The same packaging, ad-hoc signed and not notarized.
+release-check:
+	scripts/release.sh --adhoc
+
+.PHONY: test cli app run release release-check

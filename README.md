@@ -2,6 +2,22 @@
 
 snapname is a macOS app that renames screenshots based on their content, using on-device text recognition and image classification to suggest short, meaningful file names.
 
+## Install
+
+Needs a Mac with Apple silicon and macOS 26 or later.
+
+```
+curl -fsSL https://raw.githubusercontent.com/shoot16625/snapname/main/scripts/install.sh | bash
+```
+
+or with Homebrew:
+
+```
+brew install --cask shoot16625/tap/snapname
+```
+
+Both put `Snapname.app` in `/Applications` and the `snapname` command on your PATH (the script links it into `/usr/local/bin`, or `~/.local/bin` when that is not writable). To remove what the script installed: `curl -fsSL https://raw.githubusercontent.com/shoot16625/snapname/main/scripts/install.sh | bash -s -- --uninstall`.
+
 ## Development
 
 ```
@@ -48,3 +64,13 @@ snapname rename [--force] [--dry-run] <file>...  # rename and tag each file
 Shared options: `--provider apple|ollama|lmstudio|keywords` (default `apple`), `--lang english|localized|bilingual` (default `bilingual`), `--ollama-url` (default `http://localhost:11434`), `--lmstudio-url` (default `http://localhost:1234`; start LM Studio's local server first), `--model` (the Ollama or LM Studio model, whichever is the provider), `--send-image` (send the image to Ollama or LM Studio; off by default), `--no-timestamp`, `--max-length <n>` (default 60), `--timeout <seconds>` (default 4), `--debug` (print the prompt, each generator's answer and whether it was used to stderr; the app does the same when launched with `SNAPNAME_DEBUG=1`).
 
 `rename` prints `old -> new` per file, reports failures on stderr and exits 1 if any file failed.
+
+## Release
+
+```
+make release-check   # the same packaging, ad-hoc signed and not notarized
+make release         # signed with Developer ID, notarized: dist/Snapname.zip and dist/snapname.rb
+gh release create v<version> dist/Snapname.zip --generate-notes
+```
+
+`make release` needs `SNAPNAME_TEAM_ID` and `SNAPNAME_APP_GROUP_ID`, the team's "Developer ID Application" certificate in the keychain, and a notarytool profile made once with `xcrun notarytool store-credentials snapname-notary --apple-id <apple-id> --team-id <team-id>`. Copy `dist/snapname.rb` to `Casks/` in `shoot16625/homebrew-tap` after publishing. The version comes from `MARKETING_VERSION` in `project.yml`.
