@@ -35,6 +35,25 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(s.includeScreenRecordings)
     }
 
+    func testOldSettingsGetPhotoDefaults() {
+        let dir = TempDirectory()
+        let file = dir.touch("settings.json", contents: Data(#"{"includeScreenRecordings": true}"#.utf8))
+        let s = SettingsStore(fileURL: file).load()
+        XCTAssertTrue(s.includeScreenRecordings)
+        XCTAssertFalse(s.includePhotos)
+        XCTAssertTrue(s.includePlace)
+    }
+
+    func testPhotoSettingsRoundTrip() throws {
+        let dir = TempDirectory()
+        let store = SettingsStore(fileURL: dir.url.appendingPathComponent("settings.json"))
+        var s = SnapnameSettings()
+        s.includePhotos = true
+        s.includePlace = false
+        try store.save(s)
+        XCTAssertEqual(store.load(), s)
+    }
+
     func testSharedFileURL() {
         XCTAssertEqual(
             SettingsLocation.sharedFileURL(home: URL(fileURLWithPath: "/Users/a"), appGroupID: "TEAM123.example.app").path,

@@ -55,3 +55,33 @@ final class CaptureFilterTests: XCTestCase {
         XCTAssertEqual(d8, .skip(.hidden))
     }
 }
+
+final class CaptureFilterPhotoTests: XCTestCase {
+    func testCameraPhotoIsProcessedWhenPhotosAreOn() async {
+        let d = TempDirectory()
+        let decision = await CaptureFilter(includeScreenRecordings: false, includePhotos: true)
+            .decision(for: PhotoFixture.jpeg(in: d))
+        XCTAssertEqual(decision, .process)
+    }
+
+    func testCameraPhotoIsSkippedWhenPhotosAreOff() async {
+        let d = TempDirectory()
+        let decision = await CaptureFilter(includeScreenRecordings: false).decision(for: PhotoFixture.jpeg(in: d))
+        XCTAssertEqual(decision, .skip(.notScreenCapture))
+    }
+
+    func testOtherImagesAreStillSkippedWhenPhotosAreOn() async {
+        let d = TempDirectory()
+        let url = FixtureImage.png(lines: ["x"], in: d, name: "download.png")
+        let decision = await CaptureFilter(includeScreenRecordings: false, includePhotos: true).decision(for: url)
+        XCTAssertEqual(decision, .skip(.notScreenCapture))
+    }
+
+    func testProcessedPhotoIsSkipped() async throws {
+        let d = TempDirectory()
+        let url = PhotoFixture.jpeg(in: d)
+        try FileTagger.markProcessed(url)
+        let decision = await CaptureFilter(includeScreenRecordings: false, includePhotos: true).decision(for: url)
+        XCTAssertEqual(decision, .skip(.alreadyProcessed))
+    }
+}

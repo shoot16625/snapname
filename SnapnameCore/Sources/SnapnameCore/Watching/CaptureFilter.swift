@@ -16,9 +16,11 @@ public enum CaptureDecision: Equatable, Sendable {
 /// 見つけたファイルを処理するかどうかを決める。
 public struct CaptureFilter: Sendable {
     public var includeScreenRecordings: Bool
+    public var includePhotos: Bool
 
-    public init(includeScreenRecordings: Bool) {
+    public init(includeScreenRecordings: Bool, includePhotos: Bool = false) {
         self.includeScreenRecordings = includeScreenRecordings
+        self.includePhotos = includePhotos
     }
 
     public func decision(for url: URL) async -> CaptureDecision {
@@ -28,7 +30,9 @@ public struct CaptureFilter: Sendable {
         }
         if url.lastPathComponent.hasPrefix(".") { return .skip(.hidden) }
         if isDirectory.boolValue { return .skip(.directory) }
-        if await !ScreenCaptureDetector.isScreenCapture(url) { return .skip(.notScreenCapture) }
+        if await !ScreenCaptureDetector.isScreenCapture(url), !(includePhotos && PhotoMetadata.read(url) != nil) {
+            return .skip(.notScreenCapture)
+        }
         if !includeScreenRecordings, ScreenCaptureDetector.isMovie(url) { return .skip(.recordingDisabled) }
         if FileTagger.isProcessed(url) { return .skip(.alreadyProcessed) }
         return .process
