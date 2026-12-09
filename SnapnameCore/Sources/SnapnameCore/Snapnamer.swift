@@ -22,14 +22,15 @@ public struct Snapnamer: Sendable {
     private let writeSpotlightKeywords: Bool
     private let placeLookup: (any PlaceLookup)?
 
-    /// `placeLookup`: how a photo's place is found; `nil` leaves the place out of the name.
+    /// `placeLookup`: how a photo's place is found; `nil` (the default) leaves the place out of the name
+    /// and keeps the coordinates on this Mac.
     public init(
         analyzer: any ImageAnalyzer = VisionAnalyzer(),
         chain: GeneratorChain,
         options: NameOptions,
         timeZone: TimeZone = .current,
         writeSpotlightKeywords: Bool = true,
-        placeLookup: (any PlaceLookup)? = MapKitPlaceLookup()
+        placeLookup: (any PlaceLookup)? = nil
     ) {
         self.analyzer = analyzer
         self.chain = chain

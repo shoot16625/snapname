@@ -26,10 +26,12 @@ public struct KeywordGenerator: NameGenerator {
         if !words.isEmpty { candidates.append(words.joined(separator: "-")) }
         if !analysis.labels.isEmpty { candidates.append(analysis.labels.prefix(2).joined(separator: "-")) }
         if let appName { candidates.append(appName) }
-        candidates.append("screenshot")
+        // A photo with nothing to go on is a photo, not a screenshot.
+        let lastResort = analysis.isPhoto ? "photo" : "screenshot"
+        candidates.append(lastResort)
 
-        // 見出し → 英字の語 → labels → appName → screenshot の順
-        var slug = "screenshot"
+        // 見出し → 英字の語 → labels → appName → screenshot（写真なら photo）の順
+        var slug = lastResort
         for candidate in candidates {
             let s = Slug.ascii(candidate)
             if !s.isEmpty { slug = s; break }

@@ -52,6 +52,7 @@ final class WatchPipelineTests: XCTestCase {
     private func rig(
         before: [String] = [],
         includeScreenRecordings: Bool = true,
+        includePhotos: Bool = false,
         waitForWrite: @escaping @Sendable (URL) async -> Bool = { _ in true },
         appName: @escaping @Sendable (Date) async -> String? = { _ in "Slack" }
     ) -> Rig {
@@ -66,7 +67,8 @@ final class WatchPipelineTests: XCTestCase {
         let source = ManualEventSource()
         let pipeline = WatchPipeline(
             folder: dir.url, source: source, snapnamer: snapnamer,
-            filter: CaptureFilter(includeScreenRecordings: includeScreenRecordings), history: history,
+            filter: CaptureFilter(includeScreenRecordings: includeScreenRecordings, includePhotos: includePhotos),
+            history: history,
             appName: appName, waitForWrite: waitForWrite)
         return Rig(dir: dir, source: source, pipeline: pipeline, history: history, historyDir: historyDir)
     }
@@ -79,6 +81,23 @@ final class WatchPipelineTests: XCTestCase {
     private func assertSkipped(_ e: PipelineEvent?, _ reason: SkipReason, file: StaticString = #filePath, line: UInt = #line) {
         guard case .skipped(_, let r) = e else { XCTFail("expected .skipped, got \(String(describing: e))", file: file, line: line); return }
         XCTAssertEqual(r, reason, file: file, line: line)
+    }
+
+    /// A photo copied in place is still being written when its event arrives: its metadata is not readable
+    /// yet, so it must be judged again once the write is done.
+    func testPhotoStillBeingWrittenIsJudgedAfterTheWrite() async throws {
+        let full = TempDirectory()
+        let photo = PhotoFixture.jpeg(in: full)
+        let r = rig(includePhotos: true, waitForWrite: { url in
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.copyItem(at: photo, to: url)
+            return true
+        })
+        let events = EventCollector(await r.pipeline.start())
+        let url = r.dir.touch("IMG_1234.jpg")  // empty: the copy has only just started
+        r.source.send(url)
+        let record = renamed(await events.next(0))
+        XCTAssertTrue(record?.renamedURL.lastPathComponent.hasSuffix("_deploy-error.jpg") ?? false)
     }
 
     func testNewScreenshotIsRenamedAndRecorded() async throws {

@@ -29,15 +29,14 @@ public struct LMStudioGenerator: NameGenerator {
     }
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
-        let image = sendImage && OllamaGenerator.isImage(imageURL) ? try? Data(contentsOf: imageURL) : nil
+        let image = sendImage ? ServerImage.prepare(imageURL) : nil
         guard image != nil || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         let text = Prompt.input(for: analysis)
         let userContent: Any
         if let image {
-            let mime = imageURL.pathExtension.lowercased() == "png" ? "image/png" : "image/jpeg"
             userContent = [
                 ["type": "text", "text": text],
-                ["type": "image_url", "image_url": ["url": "data:\(mime);base64,\(image.base64EncodedString())"]],
+                ["type": "image_url", "image_url": ["url": "data:\(image.mimeType);base64,\(image.data.base64EncodedString())"]],
             ]
         } else {
             userContent = text

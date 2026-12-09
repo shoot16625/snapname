@@ -223,7 +223,7 @@ final class AppModel {
     private static func snapnamer(for settings: SnapnameSettings) -> Snapnamer {
         Snapnamer(
             chain: .make(settings.provider, language: settings.naming.language), options: settings.naming,
-            placeLookup: settings.includePlace ? MapKitPlaceLookup() : nil)
+            placeLookup: settings.includePhotos && settings.includePlace ? MapKitPlaceLookup() : nil)
     }
 
     private static func exists(_ url: URL) -> Bool {

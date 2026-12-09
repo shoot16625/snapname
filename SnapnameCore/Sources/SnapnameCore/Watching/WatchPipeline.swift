@@ -188,9 +188,11 @@ public actor WatchPipeline {
         let filter = self.filter
         let snapnamer = self.snapnamer
         // A recording is written in place and gets its QuickTime author at the end, so an unrecognised
-        // movie is judged again after the write completes; everything else is skipped right away.
+        // movie is judged again after the write completes. So is an image while photos are on: a photo copied
+        // in place has no readable metadata until the copy is done. Everything else is skipped right away.
         if case .skip(let reason) = await filter.decision(for: url),
-           !(reason == .notScreenCapture && ScreenCaptureDetector.isMovie(url)) {
+           !(reason == .notScreenCapture
+             && (ScreenCaptureDetector.isMovie(url) || (filter.includePhotos && OllamaGenerator.isImage(url)))) {
             return .skipped(url, reason)
         }
         guard await waitForWrite(url) else { return .skipped(url, .missing) }

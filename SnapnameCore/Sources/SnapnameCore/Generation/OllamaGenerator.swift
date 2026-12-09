@@ -73,7 +73,7 @@ public struct OllamaGenerator: NameGenerator {
     }
 
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
-        let image = sendImage && Self.isImage(imageURL) ? try? Data(contentsOf: imageURL) : nil
+        let image = sendImage ? ServerImage.prepare(imageURL) : nil
         guard image != nil || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         var body: [String: Any] = [
             "model": model,
@@ -85,7 +85,7 @@ public struct OllamaGenerator: NameGenerator {
             "options": ["temperature": 0],
             "format": Self.format(for: language),
         ]
-        if let image { body["images"] = [image.base64EncodedString()] }
+        if let image { body["images"] = [image.data.base64EncodedString()] }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/generate"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
