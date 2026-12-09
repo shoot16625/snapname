@@ -20,7 +20,7 @@ struct SnapnameApp: App {
             Image(systemName: model.flashing ? "checkmark.circle" : "text.viewfinder")
                 .modifier(OnboardingLauncher())
         }
-        .menuBarExtraStyle(.menu)
+        .menuBarExtraStyle(.window)
         Window("snapname", id: "onboarding") {
             OnboardingView(model: model)
         }
