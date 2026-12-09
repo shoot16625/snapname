@@ -72,11 +72,14 @@ enum Prompt {
         return result
     }
 
-    /// Whether the analysis gives a text-only model anything to name. Without text or labels it invents a name.
+    /// Whether the analysis gives a text-only model anything to name. Without text or labels it invents a name,
+    /// and a letter or two (the edge of a cut-off logo or word) is no better than none.
     static func hasSomethingToRead(_ analysis: ImageAnalysis) -> Bool {
-        !analysis.recognizedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || !usefulLabels(analysis.labels).isEmpty
+        let readable = analysis.recognizedText.filter { $0.isLetter || $0.isNumber }.count
+        return readable >= minReadableCharacters || !usefulLabels(analysis.labels).isEmpty
     }
+
+    static let minReadableCharacters = 3
 
     /// Every capture is classified as a screenshot, so that label only invites the model to say so.
     private static func usefulLabels(_ labels: [String]) -> [String] {

@@ -115,6 +115,14 @@ final class PromptTests: XCTestCase {
         XCTAssertTrue(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "", labels: ["sky"])))
     }
 
+    func testStrayCharactersAreNothingToRead() {
+        // A logo cut off at the edge leaves a letter or two; a text-only model invents a name from them.
+        XCTAssertFalse(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "P", labels: [])))
+        XCTAssertFalse(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "P\n·\n4", labels: ["screenshot"])))
+        XCTAssertTrue(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "Git", labels: [])))
+        XCTAssertTrue(Prompt.hasSomethingToRead(ImageAnalysis(recognizedText: "P", labels: ["dog"])))
+    }
+
     func testFoundationModelsRefusesToGuessFromNothing() async {
         // A wallpaper with no text and no labels: the model would invent a name, so it is not asked.
         do {
