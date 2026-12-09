@@ -9,11 +9,11 @@ enum AppleIntelligenceStatus {
 
     static var text: String {
         switch SystemLanguageModel.default.availability {
-        case .available: "使えます"
+        case .available: "利用可能"
         case .unavailable(.deviceNotEligible): "この Mac は対応していません"
         case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence がオフです"
-        case .unavailable(.modelNotReady): "モデルの準備中です"
-        case .unavailable: "今は使えません"
+        case .unavailable(.modelNotReady): "モデルを準備しています"
+        case .unavailable: "現在は利用できません"
         }
     }
 }
@@ -43,33 +43,33 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("名前を考える方法") {
+            Section("命名方法") {
                 Picker("LLM", selection: $draft.provider.provider) {
                     Text("Apple Intelligence").tag(Provider.apple)
                     Text("Ollama").tag(Provider.ollama)
-                    Text("LLM を使わない").tag(Provider.keywords)
+                    Text("LLM を使用しない").tag(Provider.keywords)
                 }
                 if draft.provider.provider == .apple {
                     LabeledContent("Apple Intelligence", value: AppleIntelligenceStatus.text)
                 }
                 if draft.provider.provider == .ollama { ollamaFields }
             }
-            Section("名前の言語") {
+            Section("ファイル名の言語") {
                 Picker("言語", selection: $draft.naming.language) {
-                    Text("英語だけ").tag(NameLanguage.english)
-                    Text("画面の言語").tag(NameLanguage.localized)
-                    Text("英語の名前と日本語・英語のタグ").tag(NameLanguage.bilingual)
+                    Text("英語のみ").tag(NameLanguage.english)
+                    Text("画面と同じ言語").tag(NameLanguage.localized)
+                    Text("英語（タグは日本語と英語）").tag(NameLanguage.bilingual)
                 }
             }
-            Section("名前の形") {
-                Toggle("日時を付ける", isOn: $draft.naming.includeTimestamp)
+            Section("ファイル名の形式") {
+                Toggle("日時を含める", isOn: $draft.naming.includeTimestamp)
                 if draft.naming.includeTimestamp {
-                    TextField("日時の形", text: $formatText)
+                    TextField("日時の書式", text: $formatText)
                         .focused($focus, equals: .format)
                         .onSubmit(commitNow)
                     formatSample
                 }
-                Stepper("最大の文字数: \(draft.naming.maxLength)", value: $draft.naming.maxLength, in: 20...120)
+                Stepper("最大文字数: \(draft.naming.maxLength)", value: $draft.naming.maxLength, in: 20...120)
             }
             Section("監視するフォルダ") {
                 ForEach(model.folders, id: \.self) { folder in
@@ -79,9 +79,9 @@ struct SettingsView: View {
                         Button("削除") { model.removeFolder(folder) }
                     }
                 }
-                if model.folders.isEmpty { Text("フォルダが選ばれていません").foregroundStyle(.secondary) }
+                if model.folders.isEmpty { Text("フォルダが設定されていません").foregroundStyle(.secondary) }
                 Button("追加…") { Task { await model.addFolder() } }
-                Text("スクショが保存されるフォルダを選んでください。分からないときは ⌘⇧5 を押して「オプション」→「保存先」で確かめられます。")
+                Text("スクリーンショットの保存先フォルダを選択してください。保存先は ⌘⇧5 の「オプション」→「保存先」で確認できます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -117,11 +117,11 @@ struct SettingsView: View {
         TextField("モデル名", text: $modelText)
             .focused($focus, equals: .model)
             .onSubmit(commitNow)
-        Toggle("画像も渡す", isOn: $draft.provider.ollamaSendImage)
-        Stepper("時間切れ: \(Int(draft.provider.timeoutSeconds)) 秒",
+        Toggle("画像も送信する", isOn: $draft.provider.ollamaSendImage)
+        Stepper("タイムアウト: \(Int(draft.provider.timeoutSeconds)) 秒",
                 value: $draft.provider.timeoutSeconds, in: 1...120, step: 1)
         if let host = remoteHost {
-            Text("画面の内容\(draft.provider.ollamaSendImage ? "（と画像）" : "")が \(host) に送られます")
+            Text("画面のテキスト\(draft.provider.ollamaSendImage ? "（と画像）" : "")が \(host) に送信されます")
                 .foregroundStyle(.red)
         }
     }
@@ -145,9 +145,9 @@ struct SettingsView: View {
     @ViewBuilder private var formatSample: some View {
         let stamp = formatText.isEmpty ? "" : NameFormatter.timestamp(format: formatText, at: Date())
         if stamp.isEmpty {
-            Text("日時の形が空です。前の形のまま使います").foregroundStyle(.orange)
+            Text("日時の書式が空のため、以前の書式を使用します").foregroundStyle(.orange)
         } else {
-            LabeledContent("見本", value: stamp + "_example-name")
+            LabeledContent("プレビュー", value: stamp + "_example-name")
         }
     }
 

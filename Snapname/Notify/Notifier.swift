@@ -62,8 +62,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private static func text(for warning: SnapnameWarning) -> String {
         switch warning {
         case .tagsFailed: "タグを付けられませんでした"
-        case .keywordsFailed: "Spotlight のキーワードを書けませんでした"
-        case .markFailed: "処理済みの印を付けられませんでした"
+        case .keywordsFailed: "Spotlight キーワードを書き込めませんでした"
+        case .markFailed: "処理済みのマークを付けられませんでした"
         }
     }
 

@@ -16,15 +16,15 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("snapname へようこそ").font(.title.bold())
 
-            step("1. スクショのフォルダを選ぶ（必須）") {
-                Text("スクショが保存されるフォルダを選んでください。分からないときは ⌘⇧5 を押して「オプション」→「保存先」で確かめられます。")
+            step("1. スクリーンショットの保存先を選択（必須）") {
+                Text("スクリーンショットの保存先フォルダを選択してください。保存先は ⌘⇧5 の「オプション」→「保存先」で確認できます。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(model.folders, id: \.self) { Text($0.path).lineLimit(1).truncationMode(.middle) }
-                Button("フォルダを選ぶ…") { Task { await model.addFolder() } }
+                Button("フォルダを選択…") { Task { await model.addFolder() } }
             }
-            step("2. 通知を許可する") {
-                Text("名前を付けたときにお知らせします。許可しなくても使えます。").foregroundStyle(.secondary)
+            step("2. 通知を許可") {
+                Text("名前を付けたときに通知します。許可しなくても利用できます。").foregroundStyle(.secondary)
                 HStack {
                     Button("通知を許可…") {
                         Task {
@@ -36,7 +36,7 @@ struct OnboardingView: View {
                     if let notificationResult { Text(notificationResult).foregroundStyle(.secondary) }
                 }
             }
-            step("3. ログイン時に起動する") {
+            step("3. ログイン時に起動") {
                 Toggle("ログイン時に起動", isOn: Binding(
                     get: { loginOn },
                     set: { on in
@@ -55,7 +55,7 @@ struct OnboardingView: View {
             step("4. Apple Intelligence") {
                 Text("Apple Intelligence: \(AppleIntelligenceStatus.text)")
                 if !AppleIntelligenceStatus.isAvailable {
-                    Text("設定で Ollama を選べます").foregroundStyle(.secondary)
+                    Text("設定で Ollama を選択できます").foregroundStyle(.secondary)
                 }
             }
 

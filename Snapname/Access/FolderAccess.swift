@@ -12,7 +12,7 @@ struct FolderAccess {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
-        panel.message = "スクショの保存先を変えている人は、そのフォルダを選んでください"
+        panel.message = "スクリーンショットの保存先を変更している場合は、そのフォルダを選択してください"
         NSApp.activate()
         return await withCheckedContinuation { continuation in
             panel.begin { response in

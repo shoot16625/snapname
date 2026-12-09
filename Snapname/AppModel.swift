@@ -212,7 +212,7 @@ final class AppModel {
         onMessage?(failed > 0 ? "\(renamed) 件に名前を付けました（\(failed) 件は失敗）" : "\(renamed) 件に名前を付けました")
     }
 
-    private static let notWatchedMessage = "このフォルダはもう見張っていないため戻せません"
+    private static let notWatchedMessage = "このフォルダは監視対象から外れているため、元に戻せません"
 
     private static func isWritableDirectory(_ url: URL) -> Bool {
         let fm = FileManager.default
@@ -230,10 +230,10 @@ final class AppModel {
 
     private static func message(for error: Error) -> String {
         switch error {
-        case UndoError.originalNameTaken: "元の名前のファイルが既にあります"
-        case UndoError.fileChanged, UndoError.renamedFileMissing: "ファイルが移動または変更されたため戻せません"
-        case RenameError.invalidName: "その名前は使えません"
-        default: "操作できませんでした"
+        case UndoError.originalNameTaken: "元の名前のファイルが既に存在します"
+        case UndoError.fileChanged, UndoError.renamedFileMissing: "ファイルが移動または変更されたため、元に戻せません"
+        case RenameError.invalidName: "この名前は使用できません"
+        default: "操作を完了できませんでした"
         }
     }
 
@@ -285,7 +285,7 @@ final class AppModel {
             let now = Date()
             if let last = lastFailureMessage, now.timeIntervalSince(last) < 10 { return }
             lastFailureMessage = now
-            onMessage?("\(url.lastPathComponent) の名前を変えられませんでした")
+            onMessage?("\(url.lastPathComponent) の名前を変更できませんでした")
         }
     }
 }

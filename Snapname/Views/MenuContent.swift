@@ -48,22 +48,22 @@ private struct StatusHeader: View {
                 }
             }
             Spacer(minLength: 8)
-            Toggle("見張る", isOn: Binding(get: { !model.isPaused }, set: { model.setPaused(!$0) }))
+            Toggle("監視", isOn: Binding(get: { !model.isPaused }, set: { model.setPaused(!$0) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
                 .disabled(model.blockedByOtherEdition || model.folders.isEmpty)
-                .help(model.isPaused ? "見張りを再開" : "見張りを一時停止")
+                .help(model.isPaused ? "監視を再開" : "監視を一時停止")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
     }
 
     private var state: (text: String, color: Color) {
-        if model.blockedByOtherEdition { return ("もう一方の snapname が動いています", .red) }
-        if model.folders.isEmpty { return ("フォルダが選ばれていません", .red) }
+        if model.blockedByOtherEdition { return ("別の snapname が起動しています", .red) }
+        if model.folders.isEmpty { return ("フォルダが設定されていません", .red) }
         if model.isPaused { return ("一時停止中", .orange) }
-        return ("見張り中 · " + model.folders.map(\.lastPathComponent).joined(separator: "、"), .green)
+        return ("監視中 · " + model.folders.map(\.lastPathComponent).joined(separator: "、"), .green)
     }
 }
 
@@ -76,7 +76,7 @@ private struct RecentSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("最近の名前")
+            SectionTitle("最近の名前変更")
             if model.recent.isEmpty {
                 EmptyRecent()
             } else {
@@ -102,10 +102,10 @@ private struct EmptyRecent: View {
             Image(systemName: "camera.viewfinder")
                 .font(.system(size: 26))
                 .foregroundStyle(.tertiary)
-            Text("スクショを撮ると、付けた名前がここに並びます")
+            Text("スクリーンショットを撮ると、ここに履歴が表示されます")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Text("⌘⇧4 で試してみてください")
+            Text("⌘⇧4 でお試しください")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
@@ -147,7 +147,7 @@ private struct RecentRow: View {
                 HStack(spacing: 4) {
                     Text(record.date, format: .relative(presentation: .named))
                     Text("·")
-                    Text("元: " + record.originalURL.deletingPathExtension().lastPathComponent)
+                    Text("変更前: " + record.originalURL.deletingPathExtension().lastPathComponent)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -156,8 +156,8 @@ private struct RecentRow: View {
             }
             Spacer(minLength: 4)
             if editing {
-                RowButton("checkmark", help: "この名前にする", action: commit)
-                RowButton("xmark", help: "やめる") { editing = false }
+                RowButton("checkmark", help: "確定", action: commit)
+                RowButton("xmark", help: "キャンセル") { editing = false }
             } else if hovering {
                 RowButton("pencil", help: "名前を編集", action: startEditing).disabled(!canChange)
                 RowButton("arrow.uturn.backward", help: "元の名前に戻す") {
@@ -287,9 +287,9 @@ private struct FolderRow: View {
             Spacer(minLength: 8)
             if processing {
                 ProgressView().controlSize(.small)
-                Text("名前を付けています…").font(.caption).foregroundStyle(.secondary)
+                Text("処理中…").font(.caption).foregroundStyle(.secondary)
             } else {
-                Button("未処理に名前を付ける…") { Task { await confirmAndProcess() } }
+                Button("未処理のファイルに名前を付ける…") { Task { await confirmAndProcess() } }
                     .controlSize(.small)
                     .disabled(model.blockedByOtherEdition)
                     .help("このフォルダにある、まだ名前を付けていないスクリーンショットに名前を付けます")
@@ -304,12 +304,12 @@ private struct FolderRow: View {
         NSApp.activate()
         let alert = NSAlert()
         if urls.isEmpty {
-            alert.messageText = "未処理のスクショはありません"
+            alert.messageText = "未処理のスクリーンショットはありません"
             alert.addButton(withTitle: "OK")
             alert.runModal()
             return
         }
-        alert.messageText = "\(urls.count) 件のスクショに名前を付けますか？"
+        alert.messageText = "\(urls.count) 件のスクリーンショットに名前を付けますか？"
         alert.informativeText = "「\(folder.lastPathComponent)」にある、まだ名前を付けていないスクリーンショットです。"
         alert.addButton(withTitle: "名前を付ける")
         alert.addButton(withTitle: "キャンセル")
