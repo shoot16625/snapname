@@ -9,7 +9,7 @@ cask "snapname" do
   homepage "https://github.com/shoot16625/snapname"
 
   depends_on arch: :arm64
-  depends_on macos: ">= :tahoe"
+  depends_on macos: :tahoe
 
   app "Snapname.app"
   binary "#{appdir}/Snapname.app/Contents/Helpers/snapname"
