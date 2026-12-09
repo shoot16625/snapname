@@ -1,5 +1,7 @@
 # snapname
 
+English | [日本語](README.ja.md)
+
 snapname is a macOS app that renames screenshots based on their content, using on-device text recognition and image classification to suggest short, meaningful file names.
 
 ## Install
@@ -31,7 +33,7 @@ make app    # generates Snapname.xcodeproj with XcodeGen and builds build/Build/
 make run    # builds and opens the app
 ```
 
-The Team ID and App Group ID are not stored in the repository. Provide them as the environment variables `SNAPNAME_TEAM_ID` and `SNAPNAME_APP_GROUP_ID`, or copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (ignored by git) and edit it. Without them the app is signed ad hoc. The App Group ID only takes effect once the app has the application-groups entitlement (planned for Plan 3); until then the app keeps its settings in its own Application Support folder.
+The Team ID and App Group ID are not stored in the repository. Provide them as the environment variables `SNAPNAME_TEAM_ID` and `SNAPNAME_APP_GROUP_ID`, or copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (ignored by git) and edit it. Without them the app is signed ad hoc. A `make app` build has no application-groups entitlement, so it keeps its settings in its own Application Support folder; the release build (`make release`) has it and shares `settings.json` with the CLI through the App Group.
 
 ### Verified by hand (first live run, 2026-12-08)
 
