@@ -42,6 +42,7 @@ The Team ID and App Group ID are not stored in the repository. Provide them as t
 Turn on "カメラの写真も対象にする" in Settings to name camera photos too, such as an iPhone's `IMG_1234.HEIC` sent by AirDrop (AirDrop puts them in Downloads, so watch that folder). A file counts as a camera photo when its metadata names the camera; screenshots are never treated as photos. A photo is named from what it shows, at the time it was taken, with the place in between: `2026-11-28_2015_ebisu_wine-glasses-counter.jpg`.
 
 - Apple Intelligence looks at the photo itself on macOS 27 and later. On macOS 26 it only gets the image classifier's labels, so names are vaguer; Ollama or LM Studio with a vision model and "send the image" also see the photo.
+- Screenshots with little text (a diagram, a chart, a game) are shown to Apple Intelligence on macOS 27 too; others are named from their text.
 - The place comes from the photo's GPS through Apple's map service, so the coordinates leave the Mac. Turn off "撮影場所を名前に入れる" (or pass `--no-place` to the CLI) to keep everything on the Mac.
 - Movies from the camera are not renamed.
 
