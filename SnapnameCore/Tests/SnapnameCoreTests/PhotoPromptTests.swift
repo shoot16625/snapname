@@ -72,3 +72,10 @@ final class WantsImageTests: XCTestCase {
         XCTAssertFalse(Prompt.wantsImage(ImageAnalysis(recognizedText: text, labels: [])))
     }
 }
+
+final class SparseScreenshotNoteTests: XCTestCase {
+    /// With almost no text the screen has no language to follow, so the localized name is Japanese, as for a photo.
+    func testNoteAsksForAJapaneseLocalizedName() {
+        XCTAssertTrue(Prompt.sparseScreenshotNote.contains("slugLocalized in Japanese"))
+    }
+}

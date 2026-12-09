@@ -113,7 +113,8 @@ enum Prompt {
     /// Added to a screenshot's input when its image is attached.
     static let sparseScreenshotNote = """
         The screenshot image is attached. It has little text, so name it from what the image shows \
-        (a diagram, chart, illustration, photo or scene), using the text above where it helps.
+        (a diagram, chart, illustration, photo or scene), using the text above where it helps. \
+        With so little text the screen has no main language: write slugLocalized in Japanese.
         """
 
     /// Every capture is classified as a screenshot, so that label only invites the model to say so.
