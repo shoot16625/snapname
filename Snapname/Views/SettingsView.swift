@@ -36,23 +36,25 @@ struct SettingsView: View {
         self.model = model
         let s = model.settings
         _draft = State(initialValue: s)
-        _urlText = State(initialValue: s.provider.ollamaURL.absoluteString)
-        _modelText = State(initialValue: s.provider.ollamaModel)
+        let server = s.provider.server(for: s.provider.provider)
+        _urlText = State(initialValue: server.url.absoluteString)
+        _modelText = State(initialValue: server.model)
         _formatText = State(initialValue: s.naming.timestampFormat)
     }
 
     var body: some View {
         Form {
             Section("命名方法") {
-                Picker("LLM", selection: $draft.provider.provider) {
+                Picker("使用する AI", selection: $draft.provider.provider) {
                     Text("Apple Intelligence").tag(Provider.apple)
                     Text("Ollama").tag(Provider.ollama)
+                    Text("LM Studio").tag(Provider.lmstudio)
                     Text("LLM を使用しない").tag(Provider.keywords)
                 }
                 if draft.provider.provider == .apple {
                     LabeledContent("Apple Intelligence", value: AppleIntelligenceStatus.text)
                 }
-                if draft.provider.provider == .ollama { ollamaFields }
+                if draft.provider.provider.usesServer { serverFields }
             }
             Section("ファイル名の言語") {
                 Picker("言語", selection: $draft.naming.language) {
@@ -95,6 +97,13 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: draft.provider.provider) { old, new in
+            // Keep what was typed for the server being left, then show the chosen one's values.
+            storeServerFields(into: &draft, for: old)
+            let server = draft.provider.server(for: new)
+            urlText = server.url.absoluteString
+            modelText = server.model
+        }
         .onChange(of: draft) { scheduleCommit() }
         .onChange(of: focus) { commitNow() }
         .onDisappear { commitNow() }
@@ -104,14 +113,14 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Ollama
+    // MARK: - Local LLM server (Ollama or LM Studio)
 
-    @ViewBuilder private var ollamaFields: some View {
+    @ViewBuilder private var serverFields: some View {
         TextField("URL", text: $urlText)
             .focused($focus, equals: .url)
             .onSubmit(commitNow)
         if Self.parseURL(urlText) == nil {
-            Text("URL の形が正しくありません（例: http://localhost:11434）。いまは \(effectiveURL.host ?? effectiveURL.absoluteString) を使っています")
+            Text("URL の形が正しくありません（例: \(ProviderSettings().server(for: draft.provider.provider).url.absoluteString)）。いまは \(effectiveURL.host ?? effectiveURL.absoluteString) を使っています")
                 .foregroundStyle(.red)
         }
         TextField("モデル名", text: $modelText)
@@ -127,7 +136,9 @@ struct SettingsView: View {
     }
 
     /// The URL actually in use: the typed one when valid, otherwise the saved one.
-    private var effectiveURL: URL { Self.parseURL(urlText) ?? model.settings.provider.ollamaURL }
+    private var effectiveURL: URL {
+        Self.parseURL(urlText) ?? model.settings.provider.server(for: draft.provider.provider).url
+    }
 
     private var remoteHost: String? {
         let url = effectiveURL
@@ -165,14 +176,20 @@ struct SettingsView: View {
     private func commitNow() {
         commitTask?.cancel()
         var s = draft
-        if let url = Self.parseURL(urlText) { s.provider.ollamaURL = url }
-        let name = modelText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { s.provider.ollamaModel = name }
+        storeServerFields(into: &s, for: s.provider.provider)
         if !formatText.isEmpty { s.naming.timestampFormat = formatText }
         s.provider.timeoutSeconds = min(max(s.provider.timeoutSeconds.rounded(), 1), 120)
         s.naming.maxLength = min(max(s.naming.maxLength, 20), 120)
         guard s != model.settings else { return }
         model.updateSettings(s)
+    }
+
+    /// Writes the typed URL and model into `provider`'s fields. Text that isn't usable is left out.
+    private func storeServerFields(into s: inout SnapnameSettings, for provider: Provider) {
+        guard provider.usesServer else { return }
+        let current = s.provider.server(for: provider)
+        let name = modelText.trimmingCharacters(in: .whitespacesAndNewlines)
+        s.provider.setServer(url: Self.parseURL(urlText) ?? current.url, model: name.isEmpty ? current.model : name, for: provider)
     }
 
     // MARK: - Login item
@@ -201,5 +218,24 @@ struct SettingsView: View {
             Text("ログイン時には起動しません").foregroundStyle(.secondary)
         }
         if let loginError { Text(loginError).foregroundStyle(.red) }
+    }
+}
+
+private extension Provider {
+    var usesServer: Bool { self == .ollama || self == .lmstudio }
+}
+
+private extension ProviderSettings {
+    /// The URL and model of a local server. Apple Intelligence and keywords have none, so Ollama's is given.
+    func server(for provider: Provider) -> (url: URL, model: String) {
+        provider == .lmstudio ? (lmStudioURL, lmStudioModel) : (ollamaURL, ollamaModel)
+    }
+
+    mutating func setServer(url: URL, model: String, for provider: Provider) {
+        switch provider {
+        case .ollama: ollamaURL = url; ollamaModel = model
+        case .lmstudio: lmStudioURL = url; lmStudioModel = model
+        case .apple, .keywords: break
+        }
     }
 }

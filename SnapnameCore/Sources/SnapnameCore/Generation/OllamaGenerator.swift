@@ -1,9 +1,18 @@
 import Foundation
 import UniformTypeIdentifiers
 
-public enum OllamaError: Error, Equatable {
+/// Errors from a local LLM server (Ollama or LM Studio).
+public enum LocalLLMError: Error, Equatable {
     case badResponse(Int)
     case invalidJSON
+}
+
+public typealias OllamaError = LocalLLMError
+
+/// Whether a server URL points somewhere other than this Mac (for the "text leaves this Mac" warning).
+func isRemoteHost(_ url: URL) -> Bool {
+    guard let host = url.host?.lowercased() else { return true }
+    return !["localhost", "127.0.0.1", "::1"].contains(host)
 }
 
 public struct OllamaGenerator: NameGenerator {
@@ -26,10 +35,7 @@ public struct OllamaGenerator: NameGenerator {
     }
 
     /// localhost 以外へ送る設定か（設定画面の警告用）。
-    public var isRemote: Bool {
-        guard let host = baseURL.host?.lowercased() else { return true }
-        return !["localhost", "127.0.0.1", "::1"].contains(host)
-    }
+    public var isRemote: Bool { isRemoteHost(baseURL) }
 
     /// The JSON shape asked for. Language C asks for English and Japanese keywords separately.
     static func format(for language: NameLanguage) -> [String: Any] {
@@ -94,7 +100,7 @@ public struct OllamaGenerator: NameGenerator {
         return suggestion
     }
 
-    private static func isImage(_ url: URL) -> Bool {
+    static func isImage(_ url: URL) -> Bool {
         UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false
     }
 }

@@ -55,7 +55,7 @@ struct OnboardingView: View {
             step("4. Apple Intelligence") {
                 Text("Apple Intelligence: \(AppleIntelligenceStatus.text)")
                 if !AppleIntelligenceStatus.isAvailable {
-                    Text("設定で Ollama を選択できます").foregroundStyle(.secondary)
+                    Text("設定で Ollama や LM Studio を選択できます").foregroundStyle(.secondary)
                 }
             }
 

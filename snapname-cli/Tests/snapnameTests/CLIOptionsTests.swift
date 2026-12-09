@@ -107,4 +107,33 @@ final class RemoteWarningTests: XCTestCase {
         let o = try CommonOptions.parse([])
         XCTAssertNotNil(o.remoteWarning(for: o.resolve(base: base)))
     }
+
+    // MARK: LM Studio
+
+    func testLMStudioOptionsMapToSettings() throws {
+        let o = try CommonOptions.parse(["--provider", "lmstudio", "--lmstudio-url", "http://localhost:4321", "--model", "google/gemma-3-4b"])
+        let r = o.resolve(base: SnapnameSettings())
+        XCTAssertEqual(r.provider.provider, .lmstudio)
+        XCTAssertEqual(r.provider.lmStudioURL.absoluteString, "http://localhost:4321")
+        XCTAssertEqual(r.provider.lmStudioModel, "google/gemma-3-4b")
+        XCTAssertEqual(r.provider.ollamaModel, ProviderSettings().ollamaModel)
+    }
+
+    func testModelGoesToLMStudioWhenSettingsFileChoseIt() throws {
+        var base = SnapnameSettings()
+        base.provider.provider = .lmstudio
+        let r = try CommonOptions.parse(["--model", "m"]).resolve(base: base)
+        XCTAssertEqual(r.provider.lmStudioModel, "m")
+    }
+
+    func testLMStudioURLValidation() {
+        XCTAssertThrowsError(try CommonOptions.parse(["--lmstudio-url", "localhost:1234"]))
+    }
+
+    func testWarningForRemoteLMStudio() throws {
+        let o = try CommonOptions.parse(["--provider", "lmstudio", "--lmstudio-url", "http://192.168.0.5:1234"])
+        XCTAssertEqual(o.remoteWarning(for: o.resolve(base: SnapnameSettings())), "warning: screen text will be sent to 192.168.0.5")
+        let local = try CommonOptions.parse(["--provider", "lmstudio"])
+        XCTAssertNil(local.remoteWarning(for: local.resolve(base: SnapnameSettings())))
+    }
 }

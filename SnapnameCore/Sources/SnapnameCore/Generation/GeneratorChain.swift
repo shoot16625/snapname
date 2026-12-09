@@ -81,22 +81,46 @@ public struct GeneratorChain: Sendable {
     }
 }
 
-public enum Provider: String, Codable, Sendable, CaseIterable { case apple, ollama, keywords }
+public enum Provider: String, Codable, Sendable, CaseIterable { case apple, ollama, lmstudio, keywords }
 
 public struct ProviderSettings: Codable, Sendable, Equatable {
     public var provider: Provider
     public var ollamaURL: URL
     public var ollamaModel: String
+    /// Whether a local server (Ollama or LM Studio) also gets the image. The key keeps its old name.
     public var ollamaSendImage: Bool
+    public var lmStudioURL: URL
+    public var lmStudioModel: String
     public var timeoutSeconds: Double
 
     public init(provider: Provider = .apple, ollamaURL: URL = URL(string: "http://localhost:11434")!,
-                ollamaModel: String = "qwen3:4b", ollamaSendImage: Bool = false, timeoutSeconds: Double = 4) {
+                ollamaModel: String = "qwen3:4b", ollamaSendImage: Bool = false,
+                lmStudioURL: URL = URL(string: "http://localhost:1234")!, lmStudioModel: String = "qwen/qwen3-4b",
+                timeoutSeconds: Double = 4) {
         self.provider = provider
         self.ollamaURL = ollamaURL
         self.ollamaModel = ollamaModel
         self.ollamaSendImage = ollamaSendImage
+        self.lmStudioURL = lmStudioURL
+        self.lmStudioModel = lmStudioModel
         self.timeoutSeconds = timeoutSeconds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case provider, ollamaURL, ollamaModel, ollamaSendImage, lmStudioURL, lmStudioModel, timeoutSeconds
+    }
+
+    /// A missing field takes its default, so settings saved by an older version keep the rest.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = ProviderSettings()
+        provider = try c.decodeIfPresent(Provider.self, forKey: .provider) ?? d.provider
+        ollamaURL = try c.decodeIfPresent(URL.self, forKey: .ollamaURL) ?? d.ollamaURL
+        ollamaModel = try c.decodeIfPresent(String.self, forKey: .ollamaModel) ?? d.ollamaModel
+        ollamaSendImage = try c.decodeIfPresent(Bool.self, forKey: .ollamaSendImage) ?? d.ollamaSendImage
+        lmStudioURL = try c.decodeIfPresent(URL.self, forKey: .lmStudioURL) ?? d.lmStudioURL
+        lmStudioModel = try c.decodeIfPresent(String.self, forKey: .lmStudioModel) ?? d.lmStudioModel
+        timeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds) ?? d.timeoutSeconds
     }
 }
 
@@ -113,6 +137,9 @@ extension GeneratorChain {
         case .ollama:
             generators = [OllamaGenerator(
                 baseURL: s.ollamaURL, model: s.ollamaModel, sendImage: s.ollamaSendImage, language: language)]
+        case .lmstudio:
+            generators = [LMStudioGenerator(
+                baseURL: s.lmStudioURL, model: s.lmStudioModel, sendImage: s.ollamaSendImage, language: language)]
         case .apple:
             generators = FoundationModelsGenerator.isAvailable ? [FoundationModelsGenerator(language: language)] : []
         case .keywords:

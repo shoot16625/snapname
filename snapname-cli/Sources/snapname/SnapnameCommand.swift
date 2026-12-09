@@ -6,7 +6,7 @@ extension Provider: @retroactive ExpressibleByArgument {}
 extension NameLanguage: @retroactive ExpressibleByArgument {}
 
 struct CommonOptions: ParsableArguments {
-    @Option(help: "Name generator: apple, ollama or keywords.")
+    @Option(help: "Name generator: apple, ollama, lmstudio or keywords.")
     var provider: Provider?
 
     @Option(help: "Name language: english, localized or bilingual.")
@@ -15,10 +15,13 @@ struct CommonOptions: ParsableArguments {
     @Option(name: .customLong("ollama-url"), help: "Ollama base URL.")
     var ollamaURL: String?
 
-    @Option(help: "Ollama model name.")
+    @Option(name: .customLong("lmstudio-url"), help: "LM Studio server URL.")
+    var lmStudioURL: String?
+
+    @Option(help: "Model name for Ollama or LM Studio (whichever is the provider).")
     var model: String?
 
-    @Flag(name: .customLong("send-image"), help: "Send the image itself to Ollama (default: text only).")
+    @Flag(name: .customLong("send-image"), help: "Send the image itself to Ollama or LM Studio (default: text only).")
     var sendImage = false
 
     @Flag(name: .customLong("no-timestamp"), help: "Leave the date and time out of the name.")
@@ -45,6 +48,9 @@ struct CommonOptions: ParsableArguments {
         if let ollamaURL, Self.parseHTTPURL(ollamaURL) == nil {
             throw ValidationError("--ollama-url must be an http or https URL with a host (e.g. http://localhost:11434)")
         }
+        if let lmStudioURL, Self.parseHTTPURL(lmStudioURL) == nil {
+            throw ValidationError("--lmstudio-url must be an http or https URL with a host (e.g. http://localhost:1234)")
+        }
         if let maxLength, maxLength < 1 { throw ValidationError("--max-length must be at least 1") }
         if let timeout, !(timeout.isFinite && timeout > 0) {
             throw ValidationError("--timeout must be a positive number of seconds")
@@ -66,7 +72,10 @@ struct CommonOptions: ParsableArguments {
         if let provider { s.provider.provider = provider }
         // validate() has already guaranteed this parses.
         if let ollamaURL, let url = Self.parseHTTPURL(ollamaURL) { s.provider.ollamaURL = url }
-        if let model { s.provider.ollamaModel = model }
+        if let lmStudioURL, let url = Self.parseHTTPURL(lmStudioURL) { s.provider.lmStudioURL = url }
+        if let model {
+            if s.provider.provider == .lmstudio { s.provider.lmStudioModel = model } else { s.provider.ollamaModel = model }
+        }
         if sendImage { s.provider.ollamaSendImage = true }
         if let timeout { s.provider.timeoutSeconds = timeout }
         if let lang { s.naming.language = lang }
@@ -78,9 +87,13 @@ struct CommonOptions: ParsableArguments {
     /// Spec §5: tell the user when text (and optionally the image) leaves this Mac.
     func remoteWarning(for settings: SnapnameSettings) -> String? {
         let provider = settings.provider
-        guard provider.provider == .ollama,
-              OllamaGenerator(baseURL: provider.ollamaURL, model: provider.ollamaModel).isRemote,
-              let host = provider.ollamaURL.host else { return nil }
+        let url: URL
+        switch provider.provider {
+        case .ollama: url = provider.ollamaURL
+        case .lmstudio: url = provider.lmStudioURL
+        case .apple, .keywords: return nil
+        }
+        guard OllamaGenerator(baseURL: url, model: "").isRemote, let host = url.host else { return nil }
         // ollamaSendImage may come from --send-image or from the shared settings file.
         let what = provider.ollamaSendImage ? "screen text and the image (image sending is on)" : "screen text"
         return "warning: \(what) will be sent to \(host)"
