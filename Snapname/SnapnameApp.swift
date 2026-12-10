@@ -10,6 +10,7 @@ struct SnapnameApp: App {
         let model = AppModel()
         _notifier = State(initialValue: Notifier(model: model))
         model.start()
+        model.startUpdateChecks()
         _model = State(initialValue: model)
     }
 

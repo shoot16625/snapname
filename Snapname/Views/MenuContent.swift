@@ -17,6 +17,10 @@ struct MenuContent: View {
                 Divider()
                 FolderSection(model: model)
             }
+            if let update = model.availableUpdate {
+                Divider()
+                UpdateRow(update: update)
+            }
             Divider()
             Footer()
         }
@@ -311,6 +315,25 @@ private struct FolderRow: View {
         alert.addButton(withTitle: "キャンセル")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         await model.processExisting(urls, in: folder)
+    }
+}
+
+// MARK: - Update
+
+private struct UpdateRow: View {
+    let update: AvailableUpdate
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
+            Text("新しいバージョン \(update.version) があります").font(.callout)
+            Spacer(minLength: 8)
+            Button("リリースページ") { NSWorkspace.shared.open(update.pageURL) }
+                .controlSize(.small)
+                .help("Homebrew で入れた場合は brew upgrade --cask snapname で更新できます")
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 34)
     }
 }
 

@@ -20,6 +20,11 @@ final class AppModel {
     @ObservationIgnored private var flashTask: Task<Void, Never>?
     /// Folders (by key) whose "name unprocessed screenshots" run is in progress.
     private(set) var processingFolders: Set<String> = []
+    /// A newer release on GitHub (direct edition only; the App Store updates its own edition).
+    private(set) var availableUpdate: AvailableUpdate?
+    /// Called once per new version found, to tell the user.
+    @ObservationIgnored var onUpdateFound: ((AvailableUpdate) -> Void)?
+    @ObservationIgnored private var updateTask: Task<Void, Never>?
 
     private struct Watch {
         let pipeline: WatchPipeline
@@ -73,6 +78,26 @@ final class AppModel {
         running = true
         for folder in folders { watch(folder) }
         Task { recent = await history.records() }
+    }
+
+    /// Checks GitHub for a newer release now and then once a day. Only the direct edition checks.
+    func startUpdateChecks() {
+        guard updateTask == nil, Bundle.main.bundleIdentifier == "party.yoriai.snapname.direct",
+              let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return }
+        updateTask = Task { [weak self] in
+            while !Task.isCancelled {
+                if let update = await UpdateCheck.newerRelease(than: current) {
+                    guard let self else { return }
+                    self.availableUpdate = update
+                    let defaults = UserDefaults.standard
+                    if defaults.string(forKey: "notifiedUpdateVersion") != update.version {
+                        defaults.set(update.version, forKey: "notifiedUpdateVersion")
+                        self.onUpdateFound?(update)
+                    }
+                }
+                try? await Task.sleep(for: .seconds(24 * 60 * 60))
+            }
+        }
     }
 
     func setPaused(_ paused: Bool) {

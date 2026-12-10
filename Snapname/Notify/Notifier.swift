@@ -22,12 +22,27 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         ])
         model.onRenamed = { [weak self] record in self?.notifyRenamed(record) }
         model.onMessage = { [weak self] text in self?.post(text) }
+        model.onUpdateFound = { [weak self] update in self?.notifyUpdate(update) }
     }
 
     func notifyRenamed(_ record: RenameRecord) {
         var body = record.renamedURL.lastPathComponent
         for warning in record.warnings { body += "\n" + Self.text(for: warning) }
         post(body, recordID: record.id)
+    }
+
+    /// Tells the user a newer version is out; clicking the notification opens the release page.
+    func notifyUpdate(_ update: AvailableUpdate) {
+        Task {
+            let status = await center.notificationSettings().authorizationStatus
+            // Without notifications the menu still shows it: no alert for something this minor.
+            guard status == .authorized || status == .provisional else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "snapname \(update.version) が出ました"
+            content.body = "クリックするとリリースページを開きます"
+            content.userInfo = ["url": update.pageURL.absoluteString]
+            try? await center.add(UNNotificationRequest(identifier: "update-\(update.version)", content: content, trigger: nil))
+        }
     }
 
     /// Posts a notification, or flashes the menu bar icon when notifications are not allowed.
@@ -78,6 +93,13 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
+        if let urlString = response.notification.request.content.userInfo["url"] as? String,
+           let url = URL(string: urlString) {
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+                await MainActor.run { _ = NSWorkspace.shared.open(url) }
+            }
+            return
+        }
         guard let idString = response.notification.request.content.userInfo["recordID"] as? String,
               let id = UUID(uuidString: idString) else { return }
         let action = response.actionIdentifier
