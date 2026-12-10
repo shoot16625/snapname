@@ -6,13 +6,22 @@ import os
 struct FolderAccess {
     static let defaultsKey = "watchedFolderBookmarks"
 
-    func chooseFolder() async -> URL? {
+    static let screenshotMessage = "スクリーンショットの保存先を変更している場合は、そのフォルダを選択してください"
+
+    /// The Downloads folder, where AirDrop delivers. In the sandbox this is a symlink to the real one;
+    /// `key(_:)` resolves it.
+    static var downloads: URL? { FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first }
+
+    func chooseFolder(
+        startingAt directory: FileManager.SearchPathDirectory = .desktopDirectory,
+        message: String = Self.screenshotMessage
+    ) async -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
-        panel.message = "スクリーンショットの保存先を変更している場合は、そのフォルダを選択してください"
+        panel.directoryURL = FileManager.default.urls(for: directory, in: .userDomainMask).first
+        panel.message = message
         NSApp.activate()
         return await withCheckedContinuation { continuation in
             panel.begin { response in

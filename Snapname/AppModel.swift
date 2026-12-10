@@ -148,8 +148,25 @@ final class AppModel {
         return folders.contains { FolderAccess.key($0) == parent }
     }
 
+    /// True when the Downloads folder, where AirDrop delivers photos, is watched.
+    var watchesDownloads: Bool {
+        guard let downloads = FolderAccess.downloads else { return true }
+        return folders.contains { FolderAccess.key($0) == FolderAccess.key(downloads) }
+    }
+
     func addFolder() async {
-        guard let url = await access.chooseFolder() else { return }
+        await add(access.chooseFolder())
+    }
+
+    /// Opens the panel at Downloads, so the user can grant the sandbox access to it with one click.
+    func addDownloadsFolder() async {
+        await add(access.chooseFolder(
+            startingAt: .downloadsDirectory,
+            message: "AirDrop の写真は「ダウンロード」に届きます。このまま「開く」を押してください"))
+    }
+
+    private func add(_ chosen: URL?) async {
+        guard let url = chosen else { return }
         guard access.add(url) else { return }
         if running {
             folders.append(url)

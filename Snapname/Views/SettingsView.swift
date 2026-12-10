@@ -83,23 +83,25 @@ struct SettingsView: View {
                 }
                 if model.folders.isEmpty { Text("フォルダが設定されていません").foregroundStyle(.secondary) }
                 Button("追加…") { Task { await model.addFolder() } }
-                Text("スクリーンショットの保存先フォルダを選択してください。保存先は ⌘⇧5 の「オプション」→「保存先」で確認できます。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .help("スクリーンショットの保存先フォルダを選択してください。保存先は ⌘⇧5 の「オプション」→「保存先」で確認できます。")
                 Toggle("画面収録も対象にする", isOn: $draft.includeScreenRecordings)
                 Toggle("カメラの写真も対象にする", isOn: $draft.includePhotos)
-                Text("iPhone から AirDrop した写真などに、写っている内容から名前を付けます。AirDrop の写真は「ダウンロード」フォルダに届きます。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .help("iPhone から AirDrop した写真などに、写っている内容から名前を付けます。AirDrop の写真は「ダウンロード」フォルダに届きます。")
+                if draft.includePhotos, !model.watchesDownloads {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label("「ダウンロード」を監視していないため、AirDrop の写真には名前が付きません。", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("ダウンロードを追加…") { Task { await model.addDownloadsFolder() } }
+                    }
+                    .padding(.leading, 20)
+                }
                 if draft.includePhotos {
                     Toggle("撮影場所を名前に入れる", isOn: $draft.includePlace)
                         .padding(.leading, 20)
-                    Text("写真の位置情報を Apple の地図サービスに送って、地名を調べます。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 20)
+                        .help("写真の位置情報を Apple の地図サービスに送って、地名を調べます。")
                 }
             }
             Section("起動") {
@@ -223,13 +225,8 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var loginHint: some View {
-        switch loginStatus {
-        case .requiresApproval:
+        if loginStatus == .requiresApproval {
             Text("システム設定 > 一般 > ログイン項目 で許可してください").foregroundStyle(.orange)
-        case .enabled:
-            Text("ログイン時に起動します").foregroundStyle(.secondary)
-        default:
-            Text("ログイン時には起動しません").foregroundStyle(.secondary)
         }
         if let loginError { Text(loginError).foregroundStyle(.red) }
     }
