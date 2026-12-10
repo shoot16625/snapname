@@ -22,7 +22,7 @@ brew install --cask shoot16625/tap/snapname
 
 どちらも `Snapname.app` を `/Applications` に置き、`snapname` コマンドを PATH の通った場所に置きます（スクリプトは `/usr/local/bin` に、書き込めなければ `~/.local/bin` にリンクします）。スクリプトで入れたものを消すには: `curl -fsSL https://raw.githubusercontent.com/shoot16625/snapname/main/scripts/install.sh | bash -s -- --uninstall`。
 
-アプリは自分では更新しません。起動時と 1 日 1 回、GitHub に最新のリリースを問い合わせ（あなたやファイルについての情報は送りません）、新しいバージョンがあればメニューに表示し、通知も 1 回出します。更新は `brew upgrade --cask snapname` か、インストールスクリプトをもう一度実行してください。
+アプリは自分では更新しません。起動時と 1 日 1 回、GitHub に最新のリリースを問い合わせ（あなたやファイルについての情報は送りません）、新しいバージョンがあればメニューに表示し、通知も 1 回出します。設定画面でバージョンの確認と「今すぐ確認」ができます。更新は `brew update && brew upgrade --cask snapname` か、インストールスクリプトをもう一度実行してください（どちらのコマンドもメニューからコピーできます）。
 
 ## 開発
 

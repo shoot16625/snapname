@@ -106,6 +106,7 @@ struct SettingsView: View {
                 Toggle("ログイン時に起動", isOn: loginBinding)
                 loginHint
             }
+            VersionSection(model: model)
         }
         .formStyle(.grouped)
         .frame(width: 520)

@@ -22,7 +22,7 @@ struct MenuContent: View {
                 UpdateRow(update: update)
             }
             Divider()
-            Footer()
+            Footer(version: model.appVersion)
         }
         .frame(width: 360)
     }
@@ -326,11 +326,10 @@ private struct UpdateRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
-            Text("新しいバージョン \(update.version) があります").font(.callout)
+            Text("v\(update.version) が出ました").font(.callout).lineLimit(1)
             Spacer(minLength: 8)
-            Button("リリースページ") { NSWorkspace.shared.open(update.pageURL) }
+            UpdateActionsMenu(update: update)
                 .controlSize(.small)
-                .help("Homebrew で入れた場合は brew upgrade --cask snapname で更新できます")
         }
         .padding(.horizontal, 14)
         .frame(height: 34)
@@ -340,6 +339,7 @@ private struct UpdateRow: View {
 // MARK: - Footer
 
 private struct Footer: View {
+    let version: String
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -352,6 +352,11 @@ private struct Footer: View {
                 Label("設定…", systemImage: "gearshape")
             }
             .keyboardShortcut(",")
+            Spacer()
+            Text("v\(version)")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .help("snapname のバージョン")
             Spacer()
             Button("終了") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")

@@ -22,7 +22,7 @@ brew install --cask shoot16625/tap/snapname
 
 Both put `Snapname.app` in `/Applications` and the `snapname` command on your PATH (the script links it into `/usr/local/bin`, or `~/.local/bin` when that is not writable). To remove what the script installed: `curl -fsSL https://raw.githubusercontent.com/shoot16625/snapname/main/scripts/install.sh | bash -s -- --uninstall`.
 
-The app does not update itself. At launch and once a day it asks GitHub for the latest release (nothing about you or your files is sent) and, when there is a newer one, says so in the menu and once in a notification. Update with `brew upgrade --cask snapname`, or run the install script again.
+The app does not update itself. At launch and once a day it asks GitHub for the latest release (nothing about you or your files is sent) and, when there is a newer one, says so in the menu and once in a notification. Settings shows the version and can check now; update with `brew update && brew upgrade --cask snapname`, or run the install script again (the menu copies either command).
 
 ## Development
 

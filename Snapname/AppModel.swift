@@ -22,6 +22,12 @@ final class AppModel {
     private(set) var processingFolders: Set<String> = []
     /// A newer release on GitHub (direct edition only; the App Store updates its own edition).
     private(set) var availableUpdate: AvailableUpdate?
+    /// How the last update check went, for the settings window.
+    private(set) var updateCheckState: UpdateCheckState = .notChecked
+    /// The running version (CFBundleShortVersionString).
+    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    /// The direct edition checks GitHub for updates; the App Store updates its own edition.
+    let isDirectEdition = Bundle.main.bundleIdentifier == "party.yoriai.snapname.direct"
     /// Called once per new version found, to tell the user.
     @ObservationIgnored var onUpdateFound: ((AvailableUpdate) -> Void)?
     @ObservationIgnored private var updateTask: Task<Void, Never>?
@@ -82,21 +88,34 @@ final class AppModel {
 
     /// Checks GitHub for a newer release now and then once a day. Only the direct edition checks.
     func startUpdateChecks() {
-        guard updateTask == nil, Bundle.main.bundleIdentifier == "party.yoriai.snapname.direct",
-              let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return }
+        guard updateTask == nil, isDirectEdition else { return }
         updateTask = Task { [weak self] in
             while !Task.isCancelled {
-                if let update = await UpdateCheck.newerRelease(than: current) {
-                    guard let self else { return }
-                    self.availableUpdate = update
-                    let defaults = UserDefaults.standard
-                    if defaults.string(forKey: "notifiedUpdateVersion") != update.version {
-                        defaults.set(update.version, forKey: "notifiedUpdateVersion")
-                        self.onUpdateFound?(update)
-                    }
-                }
+                await self?.checkForUpdates()
                 try? await Task.sleep(for: .seconds(24 * 60 * 60))
             }
+        }
+    }
+
+    /// Asks GitHub for the latest release now. Notifies once per new version found.
+    func checkForUpdates() async {
+        guard isDirectEdition, updateCheckState != .checking else { return }
+        updateCheckState = .checking
+        switch await UpdateCheck.check(currentVersion: appVersion) {
+        case .available(let update):
+            availableUpdate = update
+            updateCheckState = .checked(Date())
+            let defaults = UserDefaults.standard
+            if defaults.string(forKey: "notifiedUpdateVersion") != update.version {
+                defaults.set(update.version, forKey: "notifiedUpdateVersion")
+                onUpdateFound?(update)
+            }
+        case .upToDate:
+            availableUpdate = nil
+            updateCheckState = .checked(Date())
+        case .failed:
+            // Keep an update found earlier: a failed check says nothing about it.
+            updateCheckState = .failed
         }
     }
 
@@ -316,4 +335,11 @@ final class AppModel {
             onMessage?("\(url.lastPathComponent) の名前を変更できませんでした")
         }
     }
+}
+
+enum UpdateCheckState: Equatable {
+    case notChecked
+    case checking
+    case checked(Date)
+    case failed
 }
