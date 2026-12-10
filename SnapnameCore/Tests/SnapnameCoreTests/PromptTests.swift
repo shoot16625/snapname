@@ -25,15 +25,25 @@ final class PromptTests: XCTestCase {
     }
 
     func testInputNeverNamesTheBrowser() {
-        let input = Prompt.input(for: ImageAnalysis(recognizedText: "Claude\nTasks", labels: [], appName: "Google Chrome"))
+        let input = Prompt.input(for: ImageAnalysis(
+            recognizedText: "Claude\nTasks\nWeekly planning for the design review", labels: [], appName: "Google Chrome"))
         XCTAssertFalse(input.localizedCaseInsensitiveContains("chrome"), input)
         XCTAssertTrue(input.contains("a web browser"), input)
         XCTAssertTrue(input.contains("Claude"), input)
     }
 
     func testInputKeepsOtherAppNamesAsHint() {
-        let input = Prompt.input(for: ImageAnalysis(recognizedText: "Deploy error", labels: [], appName: "Slack"))
+        let input = Prompt.input(for: ImageAnalysis(
+            recognizedText: "Deploy error in #releases: build 1423 failed on main", labels: [], appName: "Slack"))
         XCTAssertTrue(input.contains("Slack"), input)
+    }
+
+    /// A capture with almost no text (a logo, an icon, a diagram cut out of a window) is named from the image;
+    /// the app it was taken in does not name it ("slack-logo" for a GitHub logo captured over Slack).
+    func testSparseScreenshotLeavesOutFrontmostApp() {
+        let input = Prompt.input(for: ImageAnalysis(recognizedText: "C\nF", labels: ["logo"], appName: "Slack"))
+        XCTAssertFalse(input.contains("Slack"), input)
+        XCTAssertFalse(input.contains("Frontmost app"), input)
     }
 
     func testKeywordInstructionsFollowLanguage() {

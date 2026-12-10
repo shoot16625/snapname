@@ -131,7 +131,11 @@ enum Prompt {
     static func input(for analysis: ImageAnalysis) -> String {
         if analysis.isPhoto { return photoInput(for: analysis) }
         var parts: [String] = []
-        if let app = appHint(for: analysis.appName) { parts.append("Frontmost app (hint only): \(app)") }
+        // A capture with little text is a picture cut out of a window (a logo, an icon, a diagram): the app it was
+        // taken in rarely names it, and the instructions would have the model start slug with that app's name.
+        if !wantsImage(analysis), let app = appHint(for: analysis.appName) {
+            parts.append("Frontmost app (hint only): \(app)")
+        }
         if analysis.isScreenRecording {
             parts.append(
                 "Source: frames of a screen recording (context only; name what was on screen, "
