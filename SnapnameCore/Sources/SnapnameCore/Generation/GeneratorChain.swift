@@ -47,13 +47,17 @@ public struct GeneratorChain: Sendable {
             group.addTask {
                 for g in generators {
                     if Task.isCancelled { return nil }
+                    if trace != nil {
+                        let attached = g.attachesImage(for: analysis, imageURL: imageURL)
+                        trace?("\(g.name): \(attached ? "image attached" : "text only, no image")")
+                    }
                     let s: NameSuggestion
                     do { s = try await g.suggest(for: analysis, imageURL: imageURL) } catch {
                         trace?("\(g.name): failed (\(error))")
                         continue
                     }
                     var n = Self.normalized(s)
-                    n.slug = NameCheck.dropFiller(n.slug)
+                    n.slug = NameCheck.dropFiller(n.slug, photo: analysis.isPhoto)
                     guard !n.slug.isEmpty else {
                         trace?("\(g.name): \(s.slug) rejected (empty slug)")
                         continue

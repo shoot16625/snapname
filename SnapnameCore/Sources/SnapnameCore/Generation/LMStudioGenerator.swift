@@ -28,6 +28,10 @@ public struct LMStudioGenerator: NameGenerator {
         var choices: [Choice]
     }
 
+    public func attachesImage(for analysis: ImageAnalysis, imageURL: URL) -> Bool {
+        sendImage && OllamaGenerator.isImage(imageURL)
+    }
+
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
         let image = sendImage ? ServerImage.prepare(imageURL) : nil
         guard image != nil || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
@@ -52,7 +56,7 @@ public struct LMStudioGenerator: NameGenerator {
             "temperature": 0,
             "response_format": [
                 "type": "json_schema",
-                "json_schema": ["name": "screenshot_name", "strict": true, "schema": OllamaGenerator.format(for: language)],
+                "json_schema": ["name": "screenshot_name", "strict": true, "schema": OllamaGenerator.format(for: language, photo: analysis.isPhoto)],
             ],
         ]
         var request = URLRequest(url: baseURL.appendingPathComponent("v1/chat/completions"))

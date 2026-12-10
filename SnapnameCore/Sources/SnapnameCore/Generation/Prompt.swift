@@ -36,8 +36,10 @@ enum Prompt {
     private static func photoInstructions(for language: NameLanguage) -> String {
         """
         You name photos taken with a camera from what they show. Reply with:
-        - slug: 2 to 6 lowercase English words joined by hyphens: the main subject first
+        - slug: 1 to 4 lowercase English words joined by hyphens: the main subject first
         (the scene, kind of place, main objects or activity), most specific first.
+        Use only as many words as it takes to name the subject; leave out generic words
+        such as device, object, item or thing.
         - slugLocalized: a short name in Japanese for the same subject.
         \(keywordInstructions(for: language))
         Rules:
@@ -71,6 +73,10 @@ enum Prompt {
         static let slug = "2-6 lowercase English words joined by hyphens: first the product, service, app or tool "
             + "shown (often named in the first lines of text), then the specific topic or title; no generic words"
         static let slugLocalized = "A short name in the main language of the screen"
+        /// A photo's slug: what it shows, not a product or screen title.
+        static let photoSlug = "1-4 lowercase English words joined by hyphens: what the photo is of, most specific first "
+            + "(a product or title name when its text is readable); no generic words such as device, object or item"
+        static let photoSlugLocalized = "A short name in Japanese for the same subject"
         static let keywords = "Search keywords taken from what is on screen; names keep their original spelling"
         static let keywordsEnglish = "Search keywords in English, most specific first"
         static let keywordsJapanese = "Search keywords written in Japanese: each is a translation of one of the English "

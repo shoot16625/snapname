@@ -33,10 +33,10 @@ final class PlaceInNameTests: XCTestCase {
 }
 
 private final class StubPlaces: PlaceLookup, @unchecked Sendable {
-    var answer: String?
+    var answer: PhotoPlace?
     var calls: [(Double, Double, NameLanguage)] = []
-    init(_ answer: String?) { self.answer = answer }
-    func place(latitude: Double, longitude: Double, language: NameLanguage) async -> String? {
+    init(_ answer: String?, tags: [String]? = nil) { self.answer = answer.map { PhotoPlace(name: $0, tags: tags) } }
+    func place(latitude: Double, longitude: Double, language: NameLanguage) async -> PhotoPlace? {
         calls.append((latitude, longitude, language))
         return answer
     }
@@ -54,10 +54,10 @@ private final class CapturingGenerator: NameGenerator, @unchecked Sendable {
 final class PhotoSnapnamerTests: XCTestCase {
     private let tokyo = TimeZone(identifier: "Asia/Tokyo")!
 
-    private func snapnamer(_ gen: CapturingGenerator, places: StubPlaces?) -> Snapnamer {
+    private func snapnamer(_ gen: CapturingGenerator, places: StubPlaces?, language: NameLanguage = .english) -> Snapnamer {
         Snapnamer(
             analyzer: StubAnalyzer(analysis: ImageAnalysis(recognizedText: "", labels: ["bottle"])),
-            chain: GeneratorChain(generators: [gen]), options: .init(language: .english), timeZone: tokyo,
+            chain: GeneratorChain(generators: [gen]), options: .init(language: language), timeZone: tokyo,
             placeLookup: places)
     }
 
@@ -71,6 +71,14 @@ final class PhotoSnapnamerTests: XCTestCase {
         XCTAssertEqual(places.calls.count, 1)
         XCTAssertEqual(places.calls.first?.0 ?? 0, 35.6467, accuracy: 0.0001)
         XCTAssertEqual(places.calls.first?.2, .english)
+    }
+
+    func testBilingualPlaceIsTaggedInBothLanguages() async throws {
+        let d = TempDirectory(); let places = StubPlaces("Tsukiji", tags: ["Tsukiji", "築地"])
+        let plan = try await snapnamer(CapturingGenerator(), places: places, language: .bilingual)
+            .plan(fileAt: PhotoFixture.jpeg(in: d), appName: nil)
+        XCTAssertEqual(plan.fileName, "2026-12-09_1929_tsukiji_wine-bar.jpg")
+        XCTAssertEqual(Array(plan.tags.prefix(2)), ["Tsukiji", "築地"])
     }
 
     func testPhotoWithoutGPSHasNoPlace() async throws {
@@ -114,8 +122,18 @@ final class MapKitPlacePickTests: XCTestCase {
         XCTAssertEqual(MapKitPlaceLookup.pick(name: "Ebisu", city: "Shibuya"), "Ebisu")
     }
 
-    func testFallsBackToTheCityForAStreetAddress() {
-        XCTAssertEqual(MapKitPlaceLookup.pick(name: "1-2-3 Ebisu Minami", city: "Shibuya"), "Shibuya")
+    /// MapKit names a Japanese spot by its street address, block numbers and all.
+    func testTakesTheNeighborhoodFromAStreetAddress() {
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "12, Tsukiji 3-Chōme", city: "Chuo"), "Tsukiji")
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "築地3丁目12", city: "中央区"), "築地")
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "1-2-3 Ebisu Minami", city: "Shibuya"), "Ebisu Minami")
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "恵比寿南１丁目２−３", city: "渋谷区"), "恵比寿南")
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "Ginza 4-Chome", city: "Chuo"), "Ginza")
+    }
+
+    func testFallsBackToTheCityWhenTheNameIsOnlyNumbers() {
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "1-2-3", city: "Shibuya"), "Shibuya")
+        XCTAssertEqual(MapKitPlaceLookup.pick(name: "12, 3-Chōme", city: "Chuo"), "Chuo")
         XCTAssertEqual(MapKitPlaceLookup.pick(name: nil, city: "渋谷区"), "渋谷区")
         XCTAssertNil(MapKitPlaceLookup.pick(name: " ", city: nil))
     }
@@ -149,5 +167,5 @@ final class PhotoSlugWithoutPlaceTests: XCTestCase {
 }
 
 private struct FixedPlace: PlaceLookup {
-    func place(latitude: Double, longitude: Double, language: NameLanguage) async -> String? { "Ebisu" }
+    func place(latitude: Double, longitude: Double, language: NameLanguage) async -> PhotoPlace? { PhotoPlace(name: "Ebisu") }
 }

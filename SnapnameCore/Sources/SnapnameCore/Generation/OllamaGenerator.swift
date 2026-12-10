@@ -38,15 +38,18 @@ public struct OllamaGenerator: NameGenerator {
     public var isRemote: Bool { isRemoteHost(baseURL) }
 
     /// The JSON shape asked for. Language C asks for English and Japanese keywords separately.
-    static func format(for language: NameLanguage) -> [String: Any] {
+    static func format(for language: NameLanguage, photo: Bool = false) -> [String: Any] {
         let keywordFields = language == .bilingual ? ["keywordsEnglish", "keywordsJapanese"] : ["keywords"]
         let descriptions = [
             "keywords": Prompt.FieldDescription.keywords, "keywordsEnglish": Prompt.FieldDescription.keywordsEnglish,
             "keywordsJapanese": Prompt.FieldDescription.keywordsJapanese,
         ]
         var properties: [String: Any] = [
-            "slug": ["type": "string", "description": Prompt.FieldDescription.slug],
-            "slugLocalized": ["type": "string", "description": Prompt.FieldDescription.slugLocalized],
+            "slug": ["type": "string", "description": photo ? Prompt.FieldDescription.photoSlug : Prompt.FieldDescription.slug],
+            "slugLocalized": [
+                "type": "string",
+                "description": photo ? Prompt.FieldDescription.photoSlugLocalized : Prompt.FieldDescription.slugLocalized,
+            ],
         ]
         for field in keywordFields {
             properties[field] = ["type": "array", "items": ["type": "string"], "description": descriptions[field] ?? ""]
@@ -72,6 +75,10 @@ public struct OllamaGenerator: NameGenerator {
             keywords: Prompt.mergeKeywords(english: r.keywordsEnglish ?? [], japanese: r.keywordsJapanese ?? []))
     }
 
+    public func attachesImage(for analysis: ImageAnalysis, imageURL: URL) -> Bool {
+        sendImage && Self.isImage(imageURL)
+    }
+
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
         let image = sendImage ? ServerImage.prepare(imageURL) : nil
         guard image != nil || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
@@ -83,7 +90,7 @@ public struct OllamaGenerator: NameGenerator {
             "think": false,
             // Greedy decoding: the same screen gets the same name.
             "options": ["temperature": 0],
-            "format": Self.format(for: language),
+            "format": Self.format(for: language, photo: analysis.isPhoto),
         ]
         if let image { body["images"] = [image.data.base64EncodedString()] }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/generate"))

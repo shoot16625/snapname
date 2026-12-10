@@ -79,3 +79,23 @@ final class SparseScreenshotNoteTests: XCTestCase {
         XCTAssertTrue(Prompt.sparseScreenshotNote.contains("slugLocalized in Japanese"))
     }
 }
+
+final class PhotoSchemaTests: XCTestCase {
+    private func slugDescription(_ format: [String: Any]) -> String? {
+        ((format["properties"] as? [String: Any])?["slug"] as? [String: Any])?["description"] as? String
+    }
+
+    /// A photo's slug is what it shows; the screenshot wording ("the product, service, app or tool shown") misleads.
+    func testPhotoSchemaDescribesTheSubject() {
+        for language in [NameLanguage.english, .localized, .bilingual] {
+            XCTAssertEqual(slugDescription(OllamaGenerator.format(for: language, photo: true)), Prompt.FieldDescription.photoSlug)
+            XCTAssertEqual(slugDescription(OllamaGenerator.format(for: language)), Prompt.FieldDescription.slug)
+        }
+    }
+
+    func testPhotoInstructionsAskForFewWords() {
+        let p = Prompt.instructions(for: .bilingual, photo: true)
+        XCTAssertTrue(p.contains("1 to 4"), p)
+        XCTAssertTrue(p.contains("leave out generic words"), p)
+    }
+}

@@ -54,12 +54,15 @@ public struct Snapnamer: Sendable {
             throw SnapnameError.fileMissing
         }
         var place: String?
+        var placeTags: [String] = []
         if let photo {
             // The frontmost app says nothing about a photo taken elsewhere.
             analysis.appName = nil
             analysis.isPhoto = true
             if let placeLookup, let lat = photo.latitude, let lon = photo.longitude {
-                place = await placeLookup.place(latitude: lat, longitude: lon, language: options.language)
+                let found = await placeLookup.place(latitude: lat, longitude: lon, language: options.language)
+                place = found?.name
+                placeTags = found?.tags ?? []
                 analysis.place = place
             }
         } else {
@@ -84,7 +87,7 @@ public struct Snapnamer: Sendable {
             }
         }
         guard let base else { throw SnapnameError.noName }
-        if let place { suggestionUsed.keywords.insert(place, at: 0) }
+        suggestionUsed.keywords.insert(contentsOf: placeTags, at: 0)
         return NamePlan(
             fileName: ext.isEmpty ? base : "\(base).\(ext)",
             baseName: base,

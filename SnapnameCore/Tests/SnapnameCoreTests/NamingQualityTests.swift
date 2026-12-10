@@ -131,6 +131,29 @@ final class SpecificityChainTests: XCTestCase {
         XCTAssertTrue(all.contains("base-ui-projects"), all)
         XCTAssertTrue(all.contains("rejected"), all)
         XCTAssertTrue(all.contains("keywords"), all)
+        XCTAssertTrue(all.contains("x: text only, no image"), all)
+    }
+
+    func testTraceSaysWhenTheImageIsAttached() async {
+        let lines = Lines()
+        let gen = MockGenerator(name: "x", result: .success(.init(slug: "computer-mouse")), attachesImage: true)
+        let chain = GeneratorChain(generators: [gen], trace: { lines.append($0) })
+        _ = await chain.suggest(for: ImageAnalysis(recognizedText: "", labels: ["computer"], isPhoto: true), imageURL: img)
+        XCTAssertTrue(lines.all.contains("x: image attached"), lines.all.joined(separator: "\n"))
+    }
+
+    func testDropsGenericWordsFromAPhotosSlug() async {
+        let chain = GeneratorChain(generators: [MockGenerator(name: "x", result: .success(.init(slug: "mouse-computer-device")))])
+        let photo = ImageAnalysis(recognizedText: "", labels: ["computer"], isPhoto: true)
+        let (s, _) = await chain.suggest(for: photo, imageURL: img)
+        XCTAssertEqual(s.slug, "mouse-computer")
+    }
+
+    /// A screenshot about a device keeps the word: "device" can be the topic there.
+    func testKeepsDeviceInAScreenshotsSlug() {
+        XCTAssertEqual(NameCheck.dropFiller("intune-device-list"), "intune-device-list")
+        XCTAssertEqual(NameCheck.dropFiller("intune-device-list", photo: true), "intune-list")
+        XCTAssertEqual(NameCheck.dropFiller("device", photo: true), "device")
     }
 }
 

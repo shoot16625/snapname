@@ -25,6 +25,30 @@ struct GeneratedBilingualName {
     var keywordsJapanese: [String]
 }
 
+/// A camera photo, languages A and B: the slug is described as what the photo shows, not a product or title.
+@Generable
+struct GeneratedPhotoName {
+    @Guide(description: Prompt.FieldDescription.photoSlug)
+    var slug: String
+    @Guide(description: Prompt.FieldDescription.photoSlugLocalized)
+    var slugLocalized: String
+    @Guide(description: Prompt.FieldDescription.keywords, .count(3...8))
+    var keywords: [String]
+}
+
+/// A camera photo, language C.
+@Generable
+struct GeneratedBilingualPhotoName {
+    @Guide(description: Prompt.FieldDescription.photoSlug)
+    var slug: String
+    @Guide(description: Prompt.FieldDescription.photoSlugLocalized)
+    var slugLocalized: String
+    @Guide(description: Prompt.FieldDescription.keywordsEnglish, .count(2...4))
+    var keywordsEnglish: [String]
+    @Guide(description: Prompt.FieldDescription.keywordsJapanese, .maximumCount(4))
+    var keywordsJapanese: [String]
+}
+
 public struct FoundationModelsGenerator: NameGenerator {
     public let name = "apple"
     private let language: NameLanguage
@@ -49,9 +73,13 @@ public struct FoundationModelsGenerator: NameGenerator {
         return isAvailable && SystemLanguageModel.default.capabilities.contains(.vision)
     }
 
+    /// A photo, or a screenshot with little text, is shown to the model itself: what it shows is the name.
+    public func attachesImage(for analysis: ImageAnalysis, imageURL: URL) -> Bool {
+        Prompt.wantsImage(analysis) && Self.canSeeImages && OllamaGenerator.isImage(imageURL)
+    }
+
     public func suggest(for analysis: ImageAnalysis, imageURL: URL) async throws -> NameSuggestion {
-        // A photo, or a screenshot with little text, is shown to the model itself: what it shows is the name.
-        let showImage = Prompt.wantsImage(analysis) && Self.canSeeImages && OllamaGenerator.isImage(imageURL)
+        let showImage = attachesImage(for: analysis, imageURL: imageURL)
         guard showImage || Prompt.hasSomethingToRead(analysis) else { throw NameGeneratorError.nothingToRead }
         let session = LanguageModelSession(instructions: Prompt.instructions(for: language, photo: analysis.isPhoto))
         var text = Prompt.input(for: analysis)
@@ -59,14 +87,24 @@ public struct FoundationModelsGenerator: NameGenerator {
         let input = Self.prompt(text, image: showImage ? imageURL : nil)
         // Greedy decoding: the same screen gets the same name.
         let options = GenerationOptions(samplingMode: .greedy)
-        if language == .bilingual {
+        switch (language == .bilingual, analysis.isPhoto) {
+        case (true, false):
             let g = try await session.respond(to: input, generating: GeneratedBilingualName.self, options: options).content
             return NameSuggestion(
                 slug: g.slug, slugLocalized: g.slugLocalized,
                 keywords: Prompt.mergeKeywords(english: g.keywordsEnglish, japanese: g.keywordsJapanese))
+        case (true, true):
+            let g = try await session.respond(to: input, generating: GeneratedBilingualPhotoName.self, options: options).content
+            return NameSuggestion(
+                slug: g.slug, slugLocalized: g.slugLocalized,
+                keywords: Prompt.mergeKeywords(english: g.keywordsEnglish, japanese: g.keywordsJapanese))
+        case (false, false):
+            let g = try await session.respond(to: input, generating: GeneratedName.self, options: options).content
+            return NameSuggestion(slug: g.slug, slugLocalized: g.slugLocalized, keywords: g.keywords)
+        case (false, true):
+            let g = try await session.respond(to: input, generating: GeneratedPhotoName.self, options: options).content
+            return NameSuggestion(slug: g.slug, slugLocalized: g.slugLocalized, keywords: g.keywords)
         }
-        let g = try await session.respond(to: input, generating: GeneratedName.self, options: options).content
-        return NameSuggestion(slug: g.slug, slugLocalized: g.slugLocalized, keywords: g.keywords)
     }
 
     private static func prompt(_ text: String, image: URL?) -> FoundationModels.Prompt {

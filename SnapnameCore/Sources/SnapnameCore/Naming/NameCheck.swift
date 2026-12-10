@@ -4,6 +4,9 @@ public enum NameCheck {
     /// Words that say what the file is, not what it shows.
     static let filler: Set<String> = ["screenshot", "screenshots", "screen", "recording", "quicktime", "snapshot"]
 
+    /// Words a model pads a photo's subject with that name no kind of thing ("mouse-computer-device").
+    static let photoFiller: Set<String> = ["device", "devices", "object", "objects", "item", "items", "thing", "things", "stuff"]
+
     private static let stopWords: Set<String> = ["the", "and", "for", "with", "from", "your", "you", "our", "this", "that"]
 
     /// The slug without the words of `place` (it already has its own part of a photo's name);
@@ -15,8 +18,11 @@ public enum NameCheck {
     }
 
     /// The slug without filler words; the slug unchanged if nothing else would be left.
-    public static func dropFiller(_ slug: String) -> String {
-        let kept = slug.split(separator: "-").filter { !filler.contains(String($0)) }
+    /// A photo's slug also loses the `photoFiller` words.
+    public static func dropFiller(_ slug: String, photo: Bool = false) -> String {
+        let kept = slug.split(separator: "-").filter {
+            !filler.contains(String($0)) && !(photo && photoFiller.contains(String($0)))
+        }
         return kept.isEmpty ? slug : kept.joined(separator: "-")
     }
 
