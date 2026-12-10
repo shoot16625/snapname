@@ -273,6 +273,20 @@ final class WatchPipelineTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
+    /// AirDrop keeps a photo's creation date (when it was taken), but the photo arrived just now.
+    func testAirDroppedPhotoWithOldCreationDateIsRenamed() async throws {
+        let full = TempDirectory()
+        let photo = PhotoFixture.jpeg(in: full)
+        let r = rig(includePhotos: true)
+        let events = EventCollector(await r.pipeline.start())
+        let url = r.dir.url.appendingPathComponent("IMG_7559.jpg")
+        try FileManager.default.copyItem(at: photo, to: url)
+        try setCreationDate(Date().addingTimeInterval(-9 * 86400), of: url)
+        r.source.send(url)
+        let record = renamed(await events.next(0))
+        XCTAssertTrue(record?.renamedURL.lastPathComponent.hasSuffix("_deploy-error.jpg") ?? false)
+    }
+
     func testFileCreatedBeforeResumeIsIgnored() async throws {
         let r = rig()
         let events = EventCollector(await r.pipeline.start())

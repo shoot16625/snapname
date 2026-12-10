@@ -200,8 +200,15 @@ public actor WatchPipeline {
         if skipKnown, let id = FileTagger.fileIdentifier(of: url), known.contains(id) {
             return .skipped(url, .alreadyProcessed)
         }
-        let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
-        if skipKnown, let created, created < watchingSince.addingTimeInterval(-Self.creationSlack) {
+        let dates = try? url.resourceValues(forKeys: [.creationDateKey, .addedToDirectoryDateKey])
+        let created = dates?.creationDate
+        // AirDrop keeps a photo's creation date (when it was taken), so a photo counts from when it was added
+        // to the folder. A safe-save (`replaceItemAt`) keeps the added date too, so an edited old photo stays skipped.
+        var arrived = created
+        if filter.includePhotos, let added = dates?.addedToDirectoryDate, PhotoMetadata.read(url) != nil {
+            arrived = max(created ?? added, added)
+        }
+        if skipKnown, let arrived, arrived < watchingSince.addingTimeInterval(-Self.creationSlack) {
             return .skipped(url, .existedBeforeWatching)
         }
         let capturedAt = created ?? Date()
