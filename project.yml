@@ -22,8 +22,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: party.yoriai.snapname
-        MARKETING_VERSION: "0.4.2"
-        CURRENT_PROJECT_VERSION: "8"
+        MARKETING_VERSION: "0.4.3"
+        CURRENT_PROJECT_VERSION: "9"
         SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
