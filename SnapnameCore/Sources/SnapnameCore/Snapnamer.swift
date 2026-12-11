@@ -40,12 +40,19 @@ public struct Snapnamer: Sendable {
         self.placeLookup = placeLookup
     }
 
+    /// Starts loading the name generator's model, for a file that is about to be named.
+    public func prewarm() {
+        chain.prewarm()
+    }
+
     /// Decides the new name and tags without touching the file.
     public func plan(fileAt url: URL, appName: String?, capturedAt: Date? = nil) async throws -> NamePlan {
         guard FileManager.default.fileExists(atPath: url.path) else { throw SnapnameError.fileMissing }
         let photo = PhotoMetadata.read(url, timeZone: timeZone)
         // A photo is named for when it was taken, not when it reached this Mac.
         let date = photo?.takenAt ?? capturedAt ?? Self.creationDate(of: url) ?? Date()
+        // The model loads while the text is read.
+        chain.prewarm()
 
         var analysis: ImageAnalysis
         do {

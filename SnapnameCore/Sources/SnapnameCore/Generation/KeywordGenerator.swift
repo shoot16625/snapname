@@ -20,7 +20,8 @@ public struct KeywordGenerator: NameGenerator {
 
         var candidates: [String] = []
         // The screen's main heading says what it is better than the most frequent words.
-        if let heading = ScreenHeading.find(in: analysis.textLines) {
+        let heading = ScreenHeading.find(in: analysis.textLines)
+        if let heading {
             candidates.append(Slug.ascii(heading).split(separator: "-").prefix(5).joined(separator: "-"))
         }
         if !words.isEmpty { candidates.append(words.joined(separator: "-")) }
@@ -45,7 +46,8 @@ public struct KeywordGenerator: NameGenerator {
         var seen = Set<String>()
         keywords = keywords.filter { seen.insert($0).inserted }
 
-        let localized = nouns.isEmpty ? nil : nouns.prefix(3).joined(separator: " ")
+        // The heading keeps its Japanese, which the English slug loses ("knit インフラ構成図" → "knit").
+        let localized = heading.map { String($0.prefix(80)) } ?? (nouns.isEmpty ? nil : nouns.prefix(3).joined(separator: " "))
         return NameSuggestion(slug: slug, slugLocalized: localized, keywords: keywords)
     }
 

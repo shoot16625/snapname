@@ -33,4 +33,20 @@ final class KeywordGeneratorTests: XCTestCase {
         let s = try await KeywordGenerator().suggest(for: .init(recognizedText: "", labels: [], appName: nil), imageURL: img)
         XCTAssertEqual(s.slug, "screenshot")
     }
+
+    /// A Japanese title: the English slug keeps what it can, and the Japanese name is the whole title,
+    /// not the first nouns of the page ("インフラ-構成図-テナント").
+    func testFallbackLocalizedNameIsTheMainHeading() async throws {
+        let lines = [
+            TextLine(text: "knit インフラ構成図", height: 0.04, top: 0.05),
+            TextLine(text: "AWS CDK (infra/)。テナントごとのスタック", height: 0.012, top: 0.10),
+            TextLine(text: "テナントスタック", height: 0.012, top: 0.16),
+            TextLine(text: "Lambda worker", height: 0.012, top: 0.22),
+        ]
+        let text = lines.map(\.text).joined(separator: "\n")
+        let s = try await KeywordGenerator().suggest(
+            for: .init(recognizedText: text, labels: ["document"], appName: nil, textLines: lines), imageURL: img)
+        XCTAssertEqual(s.slug, "knit")
+        XCTAssertEqual(s.slugLocalized, "knit インフラ構成図")
+    }
 }

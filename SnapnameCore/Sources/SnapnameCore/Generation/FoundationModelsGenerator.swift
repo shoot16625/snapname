@@ -67,6 +67,12 @@ public struct FoundationModelsGenerator: NameGenerator {
         LanguageModelSession(instructions: Prompt.instructions(for: language)).prewarm()
     }
 
+    /// The system unloads the model after a while unused, and loading it again can take longer than the timeout
+    /// (a screenshot then got the keyword fallback's name), so each new capture loads it while its file is read.
+    public func prewarm() {
+        Self.prewarm(language: language)
+    }
+
     /// Whether the on-device model can be shown a picture (macOS 27 and later, on models with vision).
     public static var canSeeImages: Bool {
         guard #available(macOS 27.0, *) else { return false }

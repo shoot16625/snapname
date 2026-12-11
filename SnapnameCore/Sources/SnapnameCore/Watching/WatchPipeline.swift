@@ -195,6 +195,8 @@ public actor WatchPipeline {
              && (ScreenCaptureDetector.isMovie(url) || (filter.includePhotos && OllamaGenerator.isImage(url)))) {
             return .skipped(url, reason)
         }
+        // Waiting for the write takes a moment: load the model meanwhile.
+        snapnamer.prewarm()
         guard await waitForWrite(url) else { return .skipped(url, .missing) }
         if case .skip(let reason) = await filter.decision(for: url) { return .skipped(url, reason) }
         if skipKnown, let id = FileTagger.fileIdentifier(of: url), known.contains(id) {

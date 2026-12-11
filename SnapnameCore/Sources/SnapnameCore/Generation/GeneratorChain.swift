@@ -35,6 +35,11 @@ public struct GeneratorChain: Sendable {
         return (n, fallback.name)
     }
 
+    /// Starts loading each generator's model; returns at once.
+    public func prewarm() {
+        for g in generators { g.prewarm() }
+    }
+
     /// A model that looks at the image needs longer, the first time above all (about 3 s seen on device).
     static let photoTimeout: Duration = .seconds(15)
 
